@@ -28,8 +28,12 @@ def init_extensions(app):
     db.init_app(app)
     jwt.init_app(app)
     limiter.init_app(app)
-    allowed_origins = [origin.strip() for origin in app.config.get("CORS_ORIGINS", "").split(",") if origin.strip()]
-    cors.init_app(app, resources={r"/api/*": {"origins": allowed_origins}}, supports_credentials=True)
+    allowed_origins = [
+        origin.strip() for origin in app.config.get("CORS_ORIGINS", "").split(",") if origin.strip()
+    ]
+    cors.init_app(
+        app, resources={r"/api/*": {"origins": allowed_origins}}, supports_credentials=True
+    )
 
     if app.config["ENV"] == "production":
         Talisman(app, content_security_policy=csp, force_https=True)

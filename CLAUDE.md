@@ -4,7 +4,7 @@
 
 ## Overview
 
-Soko is a marketplace backend (Flask + PostgreSQL) powering both web (Next.js) and mobile (Expo) clients.
+Soko is a marketplace backend (Flask + PostgreSQL) powering both web (React + Vite, in `soko-ui/`) and mobile (Expo) clients.
 
 ## Architecture
 
@@ -25,6 +25,15 @@ Soko is a marketplace backend (Flask + PostgreSQL) powering both web (Next.js) a
 - **Order state machine:** All transitions go through `services/order_state_machine.py`.
 - **Comments:** Explain *why*, not *what*.
 
+## Rules learned the hard way
+
+- A shop buyers can see has status `approved`, and nothing else. Listings are public only when `active` in an approved shop.
+- Prices are whole Kenyan shillings, despite the note on minor units above. The site shows them as they are.
+- `soko-ui/src/soko/normalizers.ts` must never invent a value. What the API does not say is left out of the screen.
+- Anything worth telling someone goes through `tell()` in `services/notifications.py`, inside the same transaction.
+- Placing an order takes from `Listing.stock`; cancelling gives it back.
+- Vercel builds the site from the `soko-ui` folder (the project's Root Directory).
+
 ## Commands
 
 ```bash
@@ -32,7 +41,7 @@ Soko is a marketplace backend (Flask + PostgreSQL) powering both web (Next.js) a
 cp .env.example .env
 docker compose up -d
 pip install -r requirements.txt
-alembic upgrade head
+PYTHONPATH=. alembic -c server/migrations/alembic.ini upgrade head
 
 # Dev
 flask run
@@ -46,7 +55,7 @@ ruff format server/
 
 # Migrations
 alembic revision --autogenerate -m "message"
-alembic upgrade head
+PYTHONPATH=. alembic -c server/migrations/alembic.ini upgrade head
 ```
 
 ## Database

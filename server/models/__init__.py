@@ -1,3 +1,4 @@
+import server.models.computed  # noqa: E402, F401  (adds columns to the models above)
 from server.models.category import Category
 from server.models.conversation import Conversation
 from server.models.delivery import Delivery

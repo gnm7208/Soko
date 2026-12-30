@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ArrowRight, Heart, MapPin, MessageCircle, ShieldCheck, Star, Store, Truck, X } from "lucide-react";
+import { ArrowRight, Heart, MessageCircle, ShieldCheck, Store, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,8 @@ import { Dialog, DialogDescription, DialogHeader, DialogOverlay, DialogPortal, D
 
 import type { Listing, Shop } from "./data";
 import { money } from "./data";
+import { buyLabel, canBuy } from "./orders";
+import { Photo, ShopLogo } from "./Photo";
 
 const uiEase = [0.22, 1, 0.36, 1] as const;
 
@@ -50,7 +52,7 @@ export function ProductDrawer({ listing, shop, open, isFavorite, onOpenChange, o
         </DialogHeader>
 
         <div className="mt-2 overflow-hidden rounded-2xl bg-secondary">
-          <img src={listing.image} alt={listing.title} loading="lazy" decoding="async" className="h-[310px] w-full object-cover" />
+          <Photo src={listing.image} alt={listing.title} className="h-[310px] w-full object-cover" />
         </div>
 
         <div className="space-y-4 pt-1">
@@ -62,27 +64,22 @@ export function ProductDrawer({ listing, shop, open, isFavorite, onOpenChange, o
             <h2 className="font-heading text-[25px] font-semibold leading-tight tracking-[-.04em]">{listing.title}</h2>
             <p className="mt-3 font-heading text-[27px] font-bold tracking-[-.035em] text-primary">{money(listing.price)}</p>
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 font-body text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><Star className="h-3.5 w-3.5 fill-primary text-primary" aria-hidden="true" />{listing.rating.toFixed(1)}</span>
-            <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />{listing.distanceKm} km away</span>
-            <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />Delivery {money(shop.deliveryFee)}</span>
-          </div>
-          <p className="font-body text-sm leading-relaxed text-foreground/90">Genuine quality item from a verified Soko retailer. Ships from {shop.address}. Pay securely with M-Pesa, card, or cash on delivery.</p>
+          <p className="whitespace-pre-line font-body text-sm leading-relaxed text-foreground/90">{listing.description || "The seller has not written a description. Message them to ask."}</p>
 
           <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
-            <img src={shop.logo} alt={shop.name} loading="lazy" decoding="async" className="h-10 w-10 rounded-lg object-cover" />
+            <ShopLogo name={shop.name} src={shop.logo} className="h-10 w-10 rounded-lg object-cover" />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 font-heading text-[11px] font-semibold">{shop.name}{shop.verified && <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-label="Verified retailer" />}</p>
-              <p className="mt-1 font-body text-[10px] text-muted-foreground">Verified retailer · {shop.eta}</p>
+              <p className="mt-1 font-body text-[10px] text-muted-foreground">{shop.address || shop.category}</p>
             </div>
             <Store className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           </div>
 
           <div className="flex gap-2">
-            <Button type="button" className="h-11 flex-1 rounded-lg font-heading text-xs" onClick={() => onBuy(listing)}>
-              Buy now <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <Button type="button" className="h-11 flex-1 rounded-lg font-heading text-xs" disabled={!canBuy(listing)} onClick={() => onBuy(listing)}>
+              {buyLabel(listing)} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-            <Button type="button" variant="outline" className="h-11 rounded-lg font-heading text-xs" onClick={onMessage}>
+            <Button type="button" variant="outline" className="h-11 rounded-lg font-heading text-xs" disabled={listing.status === "sample"} onClick={onMessage}>
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only">Message seller</span>
             </Button>

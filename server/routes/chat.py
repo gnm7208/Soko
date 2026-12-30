@@ -1,9 +1,12 @@
+from datetime import datetime
+
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from server.extensions import db
 from server.models import Conversation, Listing, Message, Shop
 from server.schemas.chat import ConversationSchema, MessageSchema
+from server.services.notifications import tell
 from server.utils.auth import buyer_required, get_current_profile
 from server.utils.errors import APIError, Forbidden, NotFound
 
@@ -15,6 +18,25 @@ def _is_participant(conv, profile):
         return True
     shop = db.session.query(Shop).filter_by(id=conv.shop_id, owner_id=profile.id).first()
     return shop is not None
+
+
+def tell_other_side(conv, sender, body):
+    """One notice for each run of unread messages, not one for each message."""
+    waiting = (
+        db.session.query(Message)
+        .filter_by(conversation_id=conv.id, sender_id=sender.id, read_at=None)
+        .count()
+    )
+    if waiting > 1:
+        return
+    to_seller = conv.buyer_id == sender.id
+    name = (sender.full_name or "A buyer").split(" ")[0] if to_seller else conv.shop.name
+    tell(
+        conv.shop.owner_id if to_seller else conv.buyer_id,
+        "message",
+        f"Message from {name}",
+        body[:120],
+    )
 
 
 def _decorate_conversation(conv, profile_id):
@@ -31,6 +53,12 @@ def _decorate_conversation(conv, profile_id):
         .count()
     )
     conv.last_message = last.body if last else None
+    # Each side sees who they are talking to. A seller gets the buyer's first name, never their email.
+    if conv.buyer_id == profile_id:
+        conv.with_name = conv.shop.name
+    else:
+        conv.with_name = (conv.buyer.full_name or "Buyer").split(" ")[0]
+    conv.listing_title = conv.listing.title if conv.listing else None
     conv.unread_count = unread
     return conv
 
@@ -44,7 +72,8 @@ def list_conversations():
             raise NotFound("Profile not found")
         conversations = (
             db.session.query(Conversation)
-            .filter_by(buyer_id=profile.id)
+            .join(Conversation.shop)
+            .filter(db.or_(Conversation.buyer_id == profile.id, Shop.owner_id == profile.id))
             .order_by(Conversation.last_message_at.desc())
             .all()
         )
@@ -76,6 +105,11 @@ def get_conversation(conversation_id):
             .order_by(Message.created_at.asc())
             .all()
         )
+        # Opening a conversation reads what the other side wrote.
+        for m in messages:
+            if m.read_at is None and m.sender_id != profile.id:
+                m.read_at = datetime.utcnow()
+        db.session.commit()
         for m in messages:
             m.read = m.read_at is not None
         _decorate_conversation(conv, profile.id)
@@ -122,9 +156,8 @@ def start_conversation():
             body=body,
         )
         db.session.add(message)
-        from datetime import datetime
-
         conv.last_message_at = datetime.utcnow()
+        tell_other_side(conv, profile, body)
         db.session.commit()
         conv.last_message = body
         conv.unread_count = 0
@@ -157,9 +190,8 @@ def send_message(conversation_id):
             body=body,
         )
         db.session.add(message)
-        from datetime import datetime
-
         conv.last_message_at = datetime.utcnow()
+        tell_other_side(conv, profile, body)
         db.session.commit()
         message.read = False
         return jsonify(MessageSchema().dump(message)), 201

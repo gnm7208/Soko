@@ -1,8 +1,9 @@
-import { CheckCircle2, ClipboardCheck, PackageOpen, Truck } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, PackageOpen, ShoppingBag, Truck } from "lucide-react";
 
 import type { Order, OrderStatus } from "./data";
 
 const steps: Array<{ label: OrderStatus; icon: typeof ClipboardCheck }> = [
+  { label: "Placed", icon: ShoppingBag },
   { label: "Confirmed", icon: ClipboardCheck },
   { label: "Preparing", icon: PackageOpen },
   { label: "Out for delivery", icon: Truck },
@@ -15,6 +16,7 @@ interface OrderTrackerProps {
 }
 
 export function OrderTracker({ order, compact = false }: OrderTrackerProps) {
+  if (order.status === "Cancelled" || order.status === "Refunded") return null;
   const currentIndex = steps.findIndex((step) => step.label === order.status);
   const progressLabel = order.status === "Delivered" ? "Complete" : `${Math.max(currentIndex, 0) + 1} of ${steps.length}`;
 
@@ -34,9 +36,9 @@ export function OrderTracker({ order, compact = false }: OrderTrackerProps) {
                 <span className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors duration-300 ${complete ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`}>
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span className={`w-16 text-center font-heading text-[9px] leading-tight ${complete ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
+                <span className={`w-14 text-center font-heading text-[10px] leading-tight ${complete ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
               </div>
-              {index < steps.length - 1 && <span className={`mt-3.5 h-0.5 min-w-[18px] flex-1 transition-colors duration-300 ${index < currentIndex ? "bg-primary" : "bg-secondary"}`} aria-hidden="true" />}
+              {index < steps.length - 1 && <span className={`mt-3.5 h-0.5 min-w-0 flex-1 transition-colors duration-300 ${index < currentIndex ? "bg-primary" : "bg-secondary"}`} aria-hidden="true" />}
             </div>
           );
         })}

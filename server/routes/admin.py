@@ -5,7 +5,7 @@ from server.schemas.admin import MetricsSchema
 from server.schemas.dispute import DisputeResolveSchema, DisputeSchema
 from server.schemas.listing import ListingSchema
 from server.schemas.shop import ShopSchema
-from server.services import admin_service
+from server.services import admin_service, featured
 from server.utils.auth import admin_required, get_current_profile
 from server.utils.errors import APIError, NotFound
 
@@ -75,6 +75,23 @@ def suspend_shop(shop_id):
     try:
         shop = admin_service.suspend_shop(shop_id)
         return jsonify({"id": shop.id, "name": shop.name, "status": shop.status}), 200
+    except APIError as e:
+        return jsonify(e.to_dict()), e.status_code
+    except Exception as e:
+        return jsonify({"error": "server_error", "message": str(e)}), 500
+
+
+@bp.route("/admin/shops/<shop_id>/feature", methods=["PUT", "DELETE"])
+@jwt_required()
+@admin_required
+def feature_shop(shop_id):
+    try:
+        if request.method == "DELETE":
+            shop = featured.unfeature_shop(shop_id)
+        else:
+            days = (request.get_json(silent=True) or {}).get("days")
+            shop = featured.feature_shop(shop_id, days)
+        return jsonify(ShopSchema().dump(shop)), 200
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:

@@ -9,6 +9,14 @@ A marketplace platform connecting retailers with customers — listings, search,
 
 Both are hosted on free tiers — the API sleeps after ~15 minutes idle, so the first request after a while can take 30-50s to wake up.
 
+## What works today
+
+- **Buyers** search and filter real listings, message sellers, order for delivery or pickup, follow or cancel an order, and report a problem.
+- **Sellers** open a shop, add items with photos and stock, accept or decline orders and move them along, and answer messages.
+- **Admins** approve and suspend shops, feature an approved shop for 7 or 30 days, hide listings, and settle payouts and disputes.
+- **Paying is cash, or M-Pesa straight to the seller.** The card and M-Pesa code on the server records a payment but is not connected to a provider, so the site does not offer it.
+- When the API cannot be reached the site shows sample items under a banner that says so. Samples cannot be bought.
+
 ## Install as an app
 
 Soko is a Progressive Web App. The web build in `soko-ui/` is also what ships to the app stores — there is no separate mobile codebase.
@@ -42,8 +50,16 @@ docker compose up -d
 python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-alembic upgrade head
+PYTHONPATH=. alembic -c server/migrations/alembic.ini upgrade head
 flask run
+```
+
+The website, in another terminal (it passes `/api` on to port 5000):
+
+```bash
+cd soko-ui
+pnpm install
+pnpm dev
 ```
 
 ## API Docs

@@ -1,6 +1,12 @@
 import type { DeliveryMethod, PaymentMethod } from "@/soko/data";
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "/api/v1").replace(/\/$/, "");
+/** Photos uploaded to Soko come back as a path on the server, which may be on another address than this site. */
+export function mediaUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  return path.startsWith("/") && API_BASE_URL.startsWith("http") ? new URL(path, API_BASE_URL).href : path;
+}
+
 const REQUEST_TIMEOUT_MS = 8_000;
 // Free-tier hosts (e.g. Render) spin down after inactivity and can take
 // 30-50s to wake on the first request — which can happen on the initial page
@@ -42,6 +48,8 @@ export interface ApiListing {
   location?: string | null;
   lat?: number | null;
   lng?: number | null;
+  sold?: number;
+  featured?: boolean;
   created_at?: string;
 }
 
@@ -59,6 +67,8 @@ export interface ApiShop {
   status?: string;
   rating_avg?: number;
   rating_count?: number;
+  featured?: boolean;
+  featured_until?: string | null;
   created_at?: string;
 }
 
@@ -104,6 +114,8 @@ export interface ApiConversation {
   shop_id: string;
   buyer_id: string;
   listing_id?: string | null;
+  with_name?: string;
+  listing_title?: string | null;
   last_message?: string | null;
   unread_count?: number;
   created_at?: string;
@@ -254,7 +266,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     const payload = contentType.includes("application/json") ? await response.json() : undefined;
     if (!response.ok) {
       const errorPayload = (payload ?? {}) as ApiErrorPayload;
-      throw new ApiError(errorPayload.message ?? "Request failed", response.status, errorPayload);
+      throw new ApiError(errorPayload.message ?? errorPayload.error ?? "Request failed", response.status, errorPayload);
     }
     return payload as T;
   } catch (error) {
@@ -328,6 +340,9 @@ export const api = {
   getListing: (id: string) => request<ApiListing>(`/listings/${id}`),
   createListing: (payload: { title: string; price: number; category_id?: string; condition?: "new" | "used"; stock?: number; description?: string }) => request<ApiListing>("/listings", { method: "POST", body: JSON.stringify(payload) }),
   updateListing: (id: string, payload: Partial<{ title: string; price: number; category_id: string; condition: "new" | "used"; stock: number; description: string }>) => request<ApiListing>(`/listings/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  getMyListings: () => request<ApiListing[]>("/listings/mine"),
+  deleteListing: (id: string) => request<{ message: string }>(`/listings/${id}`, { method: "DELETE" }),
+  uploadListingImage: (id: string, file: File) => { const form = new FormData(); form.append("file", file); return requestMultipart<{ id: string; url: string }>(`/listings/${id}/images`, form); },
   getShops: (query: Record<string, string | number | undefined | null> = {}, options?: { timeoutMs?: number }) => request<PaginatedResponse<ApiShop>>("/shops", { query, timeoutMs: options?.timeoutMs }),
   getShop: (id: string) => request<ApiShop>(`/shops/${id}`),
   getCategories: (options?: { timeoutMs?: number }) => request<ApiCategory[]>("/categories", { timeoutMs: options?.timeoutMs }),
@@ -336,6 +351,8 @@ export const api = {
   getOrders: (query: Record<string, string | number | undefined | null> = {}) => request<PaginatedResponse<ApiOrder>>("/orders", { query }),
   getOrder: (id: string) => request<ApiOrder>(`/orders/${id}`),
   createOrder: (payload: { shop_id: string; items: Array<{ listing_id: string; qty: number }>; delivery_method: DeliveryMethod; delivery_address?: string; payment_method: "stripe" | "flutterwave" | "paystack" | "cash" }) => request<ApiOrder>("/orders", { method: "POST", body: JSON.stringify(payload) }),
+  updateOrderStatus: (id: string, status: string) => request<ApiOrder>(`/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  cancelOrder: (id: string) => request<ApiOrder>(`/orders/${id}/cancel`, { method: "POST" }),
   createPaymentIntent: (payload: { order_id: string; provider: "stripe" | "flutterwave" | "paystack" }) => request<ApiPayment>("/payments/intent", { method: "POST", body: JSON.stringify(payload) }),
   getConversations: () => request<ApiConversation[]>("/conversations"),
   getConversation: (id: string) => request<ApiConversation>(`/conversations/${id}`),
@@ -355,6 +372,12 @@ export const api = {
   },
   uploadAvatar: (file: File) => { const form = new FormData(); form.append("file", file); return requestMultipart<ApiProfile>("/auth/me/avatar", form); },
   getMyShop: () => request<ApiShop>("/shops/mine"),
+  /** For a buyer who opens their first shop. The new token carries their new role. */
+  becomeSeller: async (payload: { shop_name: string; category: string; address: string | null }) => {
+    const result = await request<{ id: string; name: string; status: string; access_token: string }>("/auth/upgrade-retailer", { ...jsonBody(payload) });
+    setAccessToken(result.access_token);
+    return result;
+  },
   createShop: (payload: { name: string; category: string; description?: string; address?: string }) => request<ApiShop>("/shops", { ...jsonBody(payload) }),
   updateShop: (id: string, payload: Partial<{ name: string; description: string; category: string; address: string; lat: number; lng: number; logo_url: string; cover_url: string }>) => request<ApiShop>(`/shops/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   uploadShopImage: (shopId: string, file: File, kind: "logo" | "cover") => { const form = new FormData(); form.append("file", file); form.append("kind", kind); return requestMultipart<ApiShop>(`/shops/${shopId}/images`, form); },
@@ -364,6 +387,8 @@ export const api = {
   getAdminShops: (query: Record<string, string | number | undefined | null> = {}) => request<PaginatedResponse<ApiShop>>("/admin/shops", { query }),
   approveShop: (id: string) => request<{ id: string; name: string; status: string }>(`/admin/shops/${id}/approve`, { method: "PATCH" }),
   suspendShop: (id: string) => request<{ id: string; name: string; status: string }>(`/admin/shops/${id}/suspend`, { method: "PATCH" }),
+  featureShop: (id: string, days: number) => request<ApiShop>(`/admin/shops/${id}/feature`, { method: "PUT", body: JSON.stringify({ days }) }),
+  unfeatureShop: (id: string) => request<ApiShop>(`/admin/shops/${id}/feature`, { method: "DELETE" }),
   getAdminUsers: (query: Record<string, string | number | undefined | null> = {}) => request<PaginatedResponse<ApiAdminUser>>("/admin/users", { query }),
   getAdminListings: (query: Record<string, string | number | undefined | null> = {}) => request<PaginatedResponse<ApiListing>>("/admin/listings", { query }),
   adminUpdateListing: (id: string, payload: Partial<{ title: string; status: string }>) => request<{ id: string; title: string; status: string }>(`/admin/listings/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),

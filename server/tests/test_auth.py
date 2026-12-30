@@ -36,9 +36,7 @@ def test_register_retailer_has_no_shop_until_they_create_one(client):
     assert response.status_code == 201
     token = response.get_json()["access_token"]
 
-    shop_response = client.get(
-        "/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"}
-    )
+    shop_response = client.get("/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"})
     assert shop_response.status_code == 400
 
     create_response = client.post(
@@ -48,9 +46,7 @@ def test_register_retailer_has_no_shop_until_they_create_one(client):
     )
     assert create_response.status_code == 201
 
-    shop_response = client.get(
-        "/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"}
-    )
+    shop_response = client.get("/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"})
     assert shop_response.status_code == 200
     assert shop_response.get_json()["name"] == "New Retailer's Shop"
 
@@ -65,9 +61,7 @@ def test_register_buyer_cannot_access_shops_mine(client):
         },
     )
     token = response.get_json()["access_token"]
-    shop_response = client.get(
-        "/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"}
-    )
+    shop_response = client.get("/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"})
     assert shop_response.status_code == 403
 
 

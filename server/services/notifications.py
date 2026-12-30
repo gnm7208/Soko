@@ -33,6 +33,11 @@ def send_push(user_id, title, body):
     return False
 
 
+def tell(user_id, type, title, body=None):
+    """Adds a notification to the current transaction, so it is only kept if the thing it is about is."""
+    db.session.add(Notification(user_id=user_id, type=type, payload={"title": title, "body": body}))
+
+
 def create_notification(user_id, type, payload):
     notification = Notification(
         id=str(uuid.uuid4()),

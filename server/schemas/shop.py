@@ -18,6 +18,8 @@ class ShopSchema(Schema):
     status = fields.Str(dump_only=True)
     rating_avg = fields.Float(dump_only=True)
     rating_count = fields.Int(dump_only=True)
+    featured = fields.Bool(dump_only=True)
+    featured_until = fields.DateTime(dump_only=True)
     created_at = fields.DateTime(dump_only=True)
 
 

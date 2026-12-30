@@ -1,5 +1,7 @@
 import pytest
 
+pytestmark = pytest.mark.usefixtures("approve_new_shops")
+
 
 def get_auth_token(client, email, password, role="buyer"):
     client.post(

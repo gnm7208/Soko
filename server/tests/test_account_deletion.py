@@ -1,6 +1,10 @@
 """In-app account deletion: password re-check, in-flight guards, and what survives."""
 
+import pytest
+
 from server.tests.test_orders import get_auth_token  # noqa: F401  (fixtures below reuse it)
+
+pytestmark = pytest.mark.usefixtures("approve_new_shops")
 
 
 def _auth(token):

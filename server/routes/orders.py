@@ -4,11 +4,34 @@ from flask_jwt_extended import jwt_required
 from server.extensions import db
 from server.models import Listing, Order, OrderItem, Shop
 from server.schemas.order import OrderCreateSchema, OrderSchema
+from server.services.notifications import tell
 from server.services.order_state_machine import OrderStateMachine
 from server.utils.auth import buyer_required, get_current_profile
 from server.utils.errors import APIError, Forbidden, NotFound
 
 bp = Blueprint("orders", __name__)
+
+
+# What a buyer is told as their order moves on. The seller marking it paid is not news to the buyer.
+BUYER_NEWS = {
+    "confirmed": "The seller accepted your order",
+    "preparing": "Your order is being prepared",
+    "out_for_delivery": "Your order is on the way",
+    "delivered": "Your order was delivered",
+    "cancelled": "The seller could not take your order",
+}
+
+
+def order_title(order):
+    return order.items[0].title_snapshot if order.items else None
+
+
+def put_back(order):
+    """A cancelled order gives its goods back to the shop."""
+    for item in order.items:
+        listing = db.session.query(Listing).filter_by(id=item.listing_id).with_for_update().first()
+        if listing:
+            listing.stock += item.qty
 
 
 @bp.route("/orders", methods=["GET"])
@@ -31,7 +54,12 @@ def list_orders():
         if status:
             query = query.filter_by(status=status)
         total = query.count()
-        items = query.limit(per_page).offset((page - 1) * per_page).all()
+        items = (
+            query.order_by(Order.created_at.desc())
+            .limit(per_page)
+            .offset((page - 1) * per_page)
+            .all()
+        )
         total_pages = (total + per_page - 1) // per_page if per_page > 0 else 0
         schema = OrderSchema(many=True)
         return jsonify(
@@ -90,9 +118,18 @@ def create_order():
         total = 0
         items = []
         for item in validated["items"]:
-            listing = db.session.query(Listing).filter_by(id=item["listing_id"]).first()
+            # Locked until the order is saved, so two buyers cannot both get the last one.
+            listing = (
+                db.session.query(Listing).filter_by(id=item["listing_id"]).with_for_update().first()
+            )
             if not listing or listing.shop_id != shop.id:
                 raise NotFound(f"Listing {item['listing_id']} not found in shop")
+            if listing.status != "active" or shop.status != "approved":
+                raise APIError(f"{listing.title} is not on sale right now", status_code=409)
+            if listing.stock < item["qty"]:
+                left = f"Only {listing.stock} left" if listing.stock else "None left"
+                raise APIError(f"{left} of {listing.title}", status_code=409)
+            listing.stock -= item["qty"]
             item_total = listing.price * item["qty"]
             total += item_total
             items.append(
@@ -118,6 +155,12 @@ def create_order():
         for item in items:
             item.order_id = order.id
             db.session.add(item)
+        tell(
+            shop.owner_id,
+            "order",
+            f"New order: {items[0].title_snapshot}",
+            "Open your shop to accept or decline it.",
+        )
         db.session.commit()
         schema_out = OrderSchema()
         return jsonify(schema_out.dump(order)), 201
@@ -146,6 +189,10 @@ def update_order_status(order_id):
         if profile.role != "admin" and order.shop.owner_id != profile.id:
             raise Forbidden("Not authorized")
         order = OrderStateMachine.advance(order, status)
+        if status == "cancelled":
+            put_back(order)
+        if status in BUYER_NEWS:
+            tell(order.buyer_id, "order", BUYER_NEWS[status], order_title(order))
         db.session.commit()
         schema = OrderSchema()
         return jsonify(schema.dump(order)), 200
@@ -174,6 +221,14 @@ def cancel_order(order_id):
         ):
             raise Forbidden("Not authorized")
         order = OrderStateMachine.advance(order, "cancelled")
+        put_back(order)
+        by_buyer = order.buyer_id == profile.id
+        tell(
+            order.shop.owner_id if by_buyer else order.buyer_id,
+            "order",
+            "The buyer cancelled an order" if by_buyer else BUYER_NEWS["cancelled"],
+            order_title(order),
+        )
         db.session.commit()
         schema = OrderSchema()
         return jsonify(schema.dump(order)), 200

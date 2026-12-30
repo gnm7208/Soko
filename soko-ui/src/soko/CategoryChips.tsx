@@ -24,14 +24,14 @@ interface CategoryChipsProps {
 
 export function CategoryChips({ categories, activeCategory, onChange }: CategoryChipsProps) {
   return (
-    <div className="flex flex-wrap gap-2" aria-label="Browse categories">
-      <Button type="button" variant={activeCategory === "All" ? "default" : "outline"} className={`h-10 rounded-full px-3.5 text-[11px] font-medium ${activeCategory === "All" ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card hover:border-primary/50 hover:bg-secondary"}`} onClick={() => onChange("All")} aria-pressed={activeCategory === "All"}>
+    <div role="group" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <Button type="button" variant={activeCategory === "All" ? "default" : "outline"} className={`h-10 shrink-0 rounded-full px-3.5 text-xs font-medium ${activeCategory === "All" ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card hover:border-primary/50 hover:bg-secondary"}`} onClick={() => onChange("All")} aria-pressed={activeCategory === "All"}>
         <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" /> All
       </Button>
       {categories.map((category) => {
         const Icon = iconMap[category.icon] ?? Sparkles;
         const isActive = activeCategory === category.name;
-        return <Button key={category.id} type="button" variant={isActive ? "default" : "outline"} className={`h-10 rounded-full px-3.5 text-[11px] font-medium ${isActive ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card hover:border-primary/50 hover:bg-secondary"}`} onClick={() => onChange(category.name)} aria-pressed={isActive}><Icon className={`h-3.5 w-3.5 ${isActive ? "text-primary-foreground" : "text-accent"}`} aria-hidden="true" />{category.name}</Button>;
+        return <Button key={category.id} type="button" variant={isActive ? "default" : "outline"} className={`h-10 shrink-0 rounded-full px-3.5 text-xs font-medium ${isActive ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card hover:border-primary/50 hover:bg-secondary"}`} onClick={() => onChange(category.name)} aria-pressed={isActive}><Icon className={`h-3.5 w-3.5 ${isActive ? "text-primary-foreground" : "text-accent"}`} aria-hidden="true" />{category.name}</Button>;
       })}
     </div>
   );

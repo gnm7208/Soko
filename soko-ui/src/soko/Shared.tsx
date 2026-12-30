@@ -20,11 +20,20 @@ export function Stars({ value, size = 14 }: { value: number; size?: number }) {
   );
 }
 
+/** A shop's rating, or a plain word when nobody has rated it. */
+export function Rating({ rating, reviews, size }: { rating: number; reviews: number; size?: number }) {
+  if (reviews === 0) return <span className="text-xs text-muted-foreground">No reviews yet</span>;
+  return <span className="inline-flex items-center gap-2"><Stars value={rating} size={size} /><span className="text-xs text-muted-foreground">({reviews})</span></span>;
+}
+
 const statusStyles: Record<OrderStatus, string> = {
+  Placed: "bg-secondary text-foreground",
   Confirmed: "bg-secondary text-foreground",
   Preparing: "border-accent/30 bg-accent/15 text-accent",
   "Out for delivery": "border-primary/30 bg-primary/15 text-primary",
   Delivered: "border-success/30 bg-success/15 text-success",
+  Cancelled: "border-destructive/30 bg-destructive/10 text-destructive",
+  Refunded: "bg-secondary text-muted-foreground",
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {

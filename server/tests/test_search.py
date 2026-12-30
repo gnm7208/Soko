@@ -1,7 +1,11 @@
 import uuid
 
+import pytest
+
 from server.extensions import db
 from server.models import Category, Listing, Profile
+
+pytestmark = pytest.mark.usefixtures("approve_new_shops")
 
 
 def get_auth_token(client, email, password, role="buyer"):
@@ -137,7 +141,7 @@ class TestSearch:
         assert len(data["items"]) == 2
 
     def test_filter_by_category(self, client, app):
-        admin_token = get_admin_token(app)
+        get_admin_token(app)
         with app.app_context():
             cat1 = Category(name="Electronics", slug="electronics")
             cat2 = Category(name="Clothing", slug="clothing")
@@ -213,7 +217,7 @@ class TestSearch:
         assert data["items"][0]["title"] == "Cheap"
 
     def test_search_combined_filters(self, client, app):
-        admin_token = get_admin_token(app, email="admin-search@example.com")
+        get_admin_token(app, email="admin-search@example.com")
         with app.app_context():
             cat = Category(name="Electronics", slug="electronics2")
             db.session.add(cat)
@@ -267,9 +271,7 @@ class TestSearch:
             client, "search-retailer11@example.com", "password123", role="retailer"
         )
         shop_id = create_shop(client, retailer_token, name="Search Shop 11")
-        active_id = create_listing(
-            client, retailer_token, shop_id, title="Active Product", price=1000
-        )
+        create_listing(client, retailer_token, shop_id, title="Active Product", price=1000)
         inactive_id = create_listing(
             client, retailer_token, shop_id, title="Inactive Product", price=2000
         )

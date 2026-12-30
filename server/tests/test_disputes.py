@@ -1,7 +1,11 @@
 import uuid
 
+import pytest
+
 from server.extensions import db
 from server.models import Profile
+
+pytestmark = pytest.mark.usefixtures("approve_new_shops")
 
 
 def get_auth_token(client, email, password="password123", role="buyer"):

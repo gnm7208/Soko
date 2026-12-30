@@ -1,3 +1,8 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("approve_new_shops")
+
+
 def get_auth_token(
     client, email, password="password123", full_name="Test User", phone=None, role="buyer"
 ):
@@ -82,7 +87,7 @@ def test_list_listings(client):
     data = resp.get_json()
     assert "items" in data
     assert data["total"] >= 2
-    titles = {l["title"] for l in data["items"]}
+    titles = {item["title"] for item in data["items"]}
     assert "Listing One" in titles
     assert "Listing Two" in titles
 

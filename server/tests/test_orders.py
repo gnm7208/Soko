@@ -1,5 +1,7 @@
 import pytest
 
+pytestmark = pytest.mark.usefixtures("approve_new_shops")
+
 
 def get_auth_token(client, email, password, role="buyer"):
     client.post(
@@ -61,6 +63,7 @@ def listing_id(client, retailer_token, shop_id):
         json={
             "title": "Order Product",
             "price": 1000,
+            "stock": 5,
         },
     )
     assert resp.status_code == 201

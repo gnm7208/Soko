@@ -1,113 +1,110 @@
-import type { ApiCategory, ApiListing, ApiMessage, ApiNotification, ApiOrder, ApiShop } from "@/services/api";
+import { mediaUrl, type ApiCategory, type ApiListing, type ApiMessage, type ApiNotification, type ApiOrder, type ApiShop } from "@/services/api";
 
-import { categories as fallbackCategories, CURRENCY, listings as fallbackListings, money, orders as fallbackOrders, shops as fallbackShops, type Category, type Listing, type Message, type NotificationItem, type Order, type Shop } from "./data";
+import { categories as knownCategories, CURRENCY, type Category, type Listing, type Message, type NotificationItem, type Order, type OrderStatus, type Shop } from "./data";
 
-const imageSeeds = ["head", "dress", "basket", "tv", "boots", "juice", "speaker", "bag"];
+// Nothing here may invent a value. What the server does not say stays empty, and the screens leave it out.
 
 export function flattenCategories(tree: ApiCategory[]): ApiCategory[] {
   return tree.flatMap((category) => [category, ...flattenCategories(category.children ?? [])]);
 }
 
 export function normalizeCategoryOptions(tree: ApiCategory[]): Category[] {
-  const flat = flattenCategories(tree);
-  return flat.length > 0 ? flat.map((category, index) => ({ name: category.name, icon: category.icon ?? fallbackCategories[index % fallbackCategories.length]?.icon ?? "Sparkles", id: category.id })) : fallbackCategories.map((category, index) => ({ ...category, id: `mock-category-${index}` }));
+  return flattenCategories(tree).map((category) => ({
+    id: category.id,
+    name: category.name,
+    icon: category.icon ?? knownCategories.find((known) => known.name === category.name)?.icon ?? "Sparkles",
+  }));
 }
 
-function displayCurrency(currency?: string) {
-  return currency === "KES" || currency === "KSh" || !currency ? CURRENCY : currency;
-}
+export const displayCurrency = (currency?: string) => (!currency || currency === "KES" ? CURRENCY : currency);
 
-function displayCondition(condition?: string): Listing["condition"] {
-  return condition?.toLowerCase() === "used" ? "Used" : "New";
-}
-
-function findFallbackShop(index: number, rawId?: string) {
-  return fallbackShops.find((shop) => shop.id === rawId) ?? fallbackShops[index % fallbackShops.length] ?? fallbackShops[0];
-}
-
-export function normalizeShop(raw: ApiShop, index = 0): Shop {
-  const fallback = findFallbackShop(index, raw.id);
+export function normalizeShop(raw: ApiShop): Shop {
   return {
-    ...fallback,
     id: raw.id,
-    name: raw.name || fallback.name,
-    category: raw.category || fallback.category,
-    rating: raw.rating_avg ?? fallback.rating,
-    reviews: raw.rating_count ?? fallback.reviews,
-    address: raw.address || fallback.address,
-    verified: raw.status ? raw.status === "approved" || raw.status === "active" : fallback.verified,
-    logo: raw.logo_url || fallback.logo,
-    cover: raw.cover_url || fallback.cover,
+    name: raw.name,
+    category: raw.category,
+    description: raw.description ?? "",
+    rating: raw.rating_avg ?? 0,
+    reviews: raw.rating_count ?? 0,
+    address: raw.address ?? "",
+    verified: raw.status === "approved",
+    logo: mediaUrl(raw.logo_url),
+    cover: mediaUrl(raw.cover_url),
+    lat: raw.lat ?? undefined,
+    lng: raw.lng ?? undefined,
+    featuredUntil: raw.featured ? (raw.featured_until ?? undefined) : undefined,
   };
 }
 
-export function normalizeListing(raw: ApiListing, shopMap: Map<string, Shop>, categoryMap: Map<string, string>, index = 0): Listing {
-  const fallback = fallbackListings[index % fallbackListings.length] ?? fallbackListings[0];
-  const shop = shopMap.get(raw.shop_id) ?? findFallbackShop(index, raw.shop_id);
+export function normalizeListing(raw: ApiListing, categoryNames: Map<string, string>): Listing {
   return {
-    ...fallback,
     id: raw.id,
     shopId: raw.shop_id,
-    title: raw.title || fallback.title,
-    price: raw.price ?? fallback.price,
+    title: raw.title,
+    description: raw.description ?? "",
+    price: raw.price,
     currency: displayCurrency(raw.currency),
-    category: categoryMap.get(raw.category_id ?? "") ?? shop.category ?? fallback.category,
-    condition: displayCondition(raw.condition),
-    image: raw.image_url || `https://picsum.photos/seed/${imageSeeds[index % imageSeeds.length]}/500/500`,
-    rating: shop.rating || fallback.rating,
-    sold: fallback.sold,
-    featured: fallback.featured ?? index < 3,
-    distanceKm: fallback.distanceKm,
+    category: categoryNames.get(raw.category_id ?? "") ?? "Other",
+    categoryId: raw.category_id ?? undefined,
+    condition: raw.condition === "used" ? "Used" : "New",
+    image: mediaUrl(raw.image_url),
+    stock: raw.stock ?? 0,
+    sold: raw.sold ?? 0,
+    featured: raw.featured ?? false,
+    status: raw.status ?? "active",
+    lat: raw.lat ?? undefined,
+    lng: raw.lng ?? undefined,
   };
 }
 
-function normalizeOrderStatus(status: string): Order["status"] {
-  if (status === "preparing") return "Preparing";
-  if (status === "out_for_delivery") return "Out for delivery";
-  if (status === "delivered") return "Delivered";
-  return "Confirmed";
-}
+const STATUSES: Record<string, OrderStatus> = {
+  pending: "Placed",
+  confirmed: "Confirmed",
+  paid: "Confirmed",
+  preparing: "Preparing",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
+};
 
 function displayPayment(provider?: string): Order["payment"] {
   if (provider === "cash") return "Cash on delivery";
-  if (provider === "flutterwave" || provider === "paystack") return "M-Pesa";
-  return "Card";
+  return provider === "stripe" ? "Card" : "M-Pesa";
 }
 
-function displayDate(value?: string, fallback = "Recently") {
-  if (!value) return fallback;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return fallback;
-  return date.toLocaleString("en-KE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** The server writes times in UTC but leaves the zone out. Without it a browser would read them as local. */
+export function serverDate(value?: string): Date | undefined {
+  if (!value) return undefined;
+  const date = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-export function normalizeOrder(raw: ApiOrder, shopMap: Map<string, Shop>, index = 0): Order {
-  const fallback = fallbackOrders.find((order) => order.id === raw.id) ?? fallbackOrders[index % fallbackOrders.length] ?? fallbackOrders[0];
-  const shop = shopMap.get(raw.shop_id);
-  const status = normalizeOrderStatus(raw.status);
+const displayDate = (value?: string) =>
+  serverDate(value)?.toLocaleString("en-KE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) ?? "";
+
+export function normalizeOrder(raw: ApiOrder, shopNames: Map<string, string>): Order {
   return {
-    ...fallback,
     id: raw.id,
-    listingTitle: raw.listing_title || fallback.listingTitle,
-    image: raw.listing_image || fallback.image,
-    shopName: shop?.name ?? fallback.shopName,
-    total: raw.total ?? fallback.total,
+    shopId: raw.shop_id,
+    listingTitle: raw.listing_title ?? "Order",
+    image: mediaUrl(raw.listing_image),
+    shopName: shopNames.get(raw.shop_id) ?? "",
+    total: raw.total,
     currency: displayCurrency(raw.currency),
-    status,
+    status: STATUSES[raw.status] ?? "Placed",
+    rawStatus: raw.status,
     payment: displayPayment(raw.payment_method),
-    date: displayDate(raw.created_at, fallback.date),
-    eta: status === "Delivered" ? undefined : fallback.eta,
+    date: displayDate(raw.created_at),
+    createdAt: raw.created_at,
+    address: raw.delivery_method === "delivery" ? (raw.delivery_address ?? "") : undefined,
   };
 }
 
 export function normalizeNotification(raw: ApiNotification): NotificationItem {
-  return { id: raw.id, type: raw.type, title: raw.title ?? "Soko update", body: raw.body ?? "You have a new marketplace update.", read: raw.read, createdAt: raw.created_at };
+  return { id: raw.id, type: raw.type, title: raw.title ?? "Soko", body: raw.body ?? "", read: raw.read, createdAt: raw.created_at };
 }
 
 export function normalizeMessage(raw: ApiMessage, currentUserId?: string): Message {
-  return { id: raw.id, from: currentUserId && raw.sender_id === currentUserId ? "me" : "them", text: raw.body, time: displayDate(raw.created_at, "now") };
-}
-
-export function formatWalletBalance(balance: number, currency?: string) {
-  return money(balance, displayCurrency(currency));
+  return { id: raw.id, from: currentUserId && raw.sender_id === currentUserId ? "me" : "them", text: raw.body, time: displayDate(raw.created_at) };
 }

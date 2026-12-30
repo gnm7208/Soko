@@ -186,7 +186,7 @@ class TestChat:
         assert response.status_code == 400
 
     def test_send_message(self, client, app):
-        buyer_token = get_auth_token(client, "chat-buyer6@example.com", "password123", role="buyer")
+        get_auth_token(client, "chat-buyer6@example.com", "password123", role="buyer")
         retailer_token = get_auth_token(
             client, "chat-retailer6@example.com", "password123", role="retailer"
         )
@@ -208,7 +208,7 @@ class TestChat:
         assert data["sender_id"] is not None
 
     def test_send_message_missing_body(self, client, app):
-        buyer_token = get_auth_token(client, "chat-buyer7@example.com", "password123", role="buyer")
+        get_auth_token(client, "chat-buyer7@example.com", "password123", role="buyer")
         retailer_token = get_auth_token(
             client, "chat-retailer7@example.com", "password123", role="retailer"
         )
@@ -257,9 +257,7 @@ class TestChat:
         assert data["messages"][0]["body"] == "Hello"
 
     def test_get_conversation_not_participant(self, client, app):
-        buyer_token = get_auth_token(
-            client, "chat-buyer10@example.com", "password123", role="buyer"
-        )
+        get_auth_token(client, "chat-buyer10@example.com", "password123", role="buyer")
         other_token = get_auth_token(client, "chat-other@example.com", "password123", role="buyer")
         retailer_token = get_auth_token(
             client, "chat-retailer10@example.com", "password123", role="retailer"

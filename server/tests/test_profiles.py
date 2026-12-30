@@ -58,9 +58,7 @@ class TestProfiles:
 
     def test_get_profile_by_id(self, client):
         token = get_auth_token(client, "profile-getid@example.com")
-        me = client.get(
-            "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
-        ).get_json()
+        me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).get_json()
         resp = client.get(f"/api/v1/profiles/{me['id']}")
         assert resp.status_code == 200
         assert resp.get_json()["id"] == me["id"]

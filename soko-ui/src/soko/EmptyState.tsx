@@ -1,20 +1,16 @@
-import { SearchX } from "lucide-react";
+import { SearchX, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-interface EmptyStateProps {
-  onReset: () => void;
-}
+interface EmptyStateProps { icon?: LucideIcon; title: string; text: string; action: string; onAction: () => void }
 
-export function EmptyState({ onReset }: EmptyStateProps) {
+export function EmptyState({ icon: Icon = SearchX, title, text, action, onAction }: EmptyStateProps) {
   return (
-    <div className="rounded-[14px] border border-dashed border-border bg-card/50 px-6 py-12 text-center">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-        <SearchX className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <h3 className="mt-4 font-heading text-sm font-semibold">No listings match that search.</h3>
-      <p className="mx-auto mt-1 max-w-sm font-body text-xs leading-relaxed text-muted-foreground">Try another product, shop, or category near Nairobi.</p>
-      <Button type="button" variant="link" size="sm" className="mt-2 font-heading text-xs text-primary" onClick={onReset}>Clear search</Button>
+    <div className="rounded-2xl border border-dashed border-border px-6 py-12 text-center">
+      <Icon className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden="true" />
+      <h3 className="mt-4 font-heading text-base font-semibold">{title}</h3>
+      <p className="mx-auto mt-1 max-w-sm font-body text-sm text-muted-foreground">{text}</p>
+      <Button type="button" variant="outline" className="mt-4 h-11 rounded-lg font-heading text-xs" onClick={onAction}>{action}</Button>
     </div>
   );
 }

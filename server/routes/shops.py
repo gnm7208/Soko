@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required
 from server.extensions import db
 from server.models import Shop
 from server.schemas.shop import ShopCreateSchema, ShopSchema
+from server.services.featured import featured_first
 from server.services.storage import upload_image
 from server.utils.auth import get_current_profile, retailer_required
 from server.utils.errors import APIError, Forbidden, NotFound
@@ -17,11 +18,16 @@ def list_shops():
         page = request.args.get("page", 1, type=int)
         per_page = request.args.get("per_page", 20, type=int)
         category = request.args.get("category")
-        query = db.session.query(Shop)
+        query = db.session.query(Shop).filter(Shop.status == "approved")
         if category:
             query = query.filter(Shop.category == category)
         total = query.count()
-        items = query.limit(per_page).offset((page - 1) * per_page).all()
+        items = (
+            query.order_by(featured_first(), Shop.created_at.desc())
+            .limit(per_page)
+            .offset((page - 1) * per_page)
+            .all()
+        )
         total_pages = (total + per_page - 1) // per_page
         schema = ShopSchema(many=True)
         return jsonify(

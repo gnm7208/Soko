@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { ApiError, api, type ApiProfile } from "@/services/api";
+import { ApiError, api, mediaUrl, type ApiProfile } from "@/services/api";
 
 interface EditProfileDialogProps {
   open: boolean;
@@ -95,7 +95,7 @@ export function EditProfileDialog({ open, profile, onOpenChange, onUpdated, onDe
         <DialogHeader className="text-left"><p className="font-heading text-[11px] font-semibold uppercase tracking-[.14em] text-primary">Account settings</p><DialogTitle className="font-heading text-xl font-bold">Edit profile</DialogTitle><DialogDescription className="font-body text-xs text-muted-foreground">Update your photo and contact details.</DialogDescription></DialogHeader>
         <form className="mt-2 space-y-4" onSubmit={submit}>
           <div className="flex items-center gap-3">
-            <Avatar className="h-16 w-16 bg-accent/20 text-accent"><AvatarImage src={avatarPreview ?? profile?.avatar_url ?? undefined} alt="" /><AvatarFallback className="bg-accent/20 font-heading text-lg font-semibold text-accent">{initials(profile?.full_name)}</AvatarFallback></Avatar>
+            <Avatar className="h-16 w-16 bg-accent/20 text-accent"><AvatarImage src={avatarPreview ?? mediaUrl(profile?.avatar_url)} alt="" /><AvatarFallback className="bg-accent/20 font-heading text-lg font-semibold text-accent">{initials(profile?.full_name)}</AvatarFallback></Avatar>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-heading text-xs text-muted-foreground hover:border-primary/40">
               <Camera className="h-3.5 w-3.5" aria-hidden="true" /> Change photo
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} />

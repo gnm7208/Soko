@@ -66,7 +66,7 @@ def create_app():
     @app.get("/api/health")
     def health():
         try:
-            db.session.execute("SELECT 1")
+            db.session.execute(db.text("SELECT 1"))
             db_status = "ok"
         except Exception:
             db_status = "error"

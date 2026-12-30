@@ -22,7 +22,9 @@ def upgrade() -> None:
     op.create_table(
         "disputes",
         sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("order_id", sa.String(36), sa.ForeignKey("orders.id"), nullable=False, index=True),
+        sa.Column(
+            "order_id", sa.String(36), sa.ForeignKey("orders.id"), nullable=False, index=True
+        ),
         sa.Column(
             "raised_by", sa.String(36), sa.ForeignKey("profiles.id"), nullable=False, index=True
         ),

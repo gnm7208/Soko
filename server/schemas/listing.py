@@ -1,5 +1,7 @@
 from marshmallow import EXCLUDE, Schema, fields, validate
 
+from server.schemas.shop import ShopSchema
+
 
 class ListingSchema(Schema):
     class Meta:
@@ -21,6 +23,8 @@ class ListingSchema(Schema):
     lat = fields.Float(dump_only=True)
     lng = fields.Float(dump_only=True)
     image_url = fields.Method("get_image_url", dump_only=True)
+    sold = fields.Int(dump_only=True)
+    featured = fields.Pluck(ShopSchema, "featured", attribute="shop", dump_only=True)
     created_at = fields.DateTime(dump_only=True)
 
     def get_image_url(self, obj):

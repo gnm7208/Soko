@@ -1,10 +1,12 @@
 import math
 
 from flask import Blueprint, jsonify, request
+from sqlalchemy.orm import contains_eager, selectinload
 
 from server.extensions import db
-from server.models import Listing
+from server.models import Listing, Shop
 from server.schemas.listing import ListingSchema
+from server.services.featured import featured_first
 from server.utils.errors import APIError
 
 bp = Blueprint("search", __name__)
@@ -59,7 +61,13 @@ def search():
         radius_km = request.args.get("radius_km", type=float)
         sort = request.args.get("sort", "relevance")
 
-        query = db.session.query(Listing).filter(Listing.status == "active")
+        # A shop that is waiting for approval, or suspended, has nothing on sale.
+        query = (
+            db.session.query(Listing)
+            .join(Listing.shop)
+            .options(contains_eager(Listing.shop), selectinload(Listing.images))
+            .filter(Listing.status == "active", Shop.status == "approved")
+        )
         if category_id:
             query = query.filter(Listing.category_id == category_id)
         if min_price is not None:
@@ -80,9 +88,10 @@ def search():
             query = _apply_full_text(query, q)
 
         total = query.count()
-        items = (
-            query.order_by(_sort_clause(sort)).offset((page - 1) * per_page).limit(per_page).all()
-        )
+        order = [_sort_clause(sort)]
+        if sort == "relevance":
+            order.insert(0, featured_first())
+        items = query.order_by(*order).offset((page - 1) * per_page).limit(per_page).all()
         schema = ListingSchema(many=True)
         return (
             jsonify(

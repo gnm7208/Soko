@@ -107,7 +107,7 @@ class TestNotifications:
 
     def test_mark_notification_read_wrong_user(self, client, app):
         user_token = get_auth_token(client, "notif-wrong@example.com", "password123", role="buyer")
-        other_token = get_auth_token(client, "notif-other@example.com", "password123", role="buyer")
+        get_auth_token(client, "notif-other@example.com", "password123", role="buyer")
         with app.app_context():
             other_profile = Profile.query.filter_by(user_id="notif-other@example.com").first()
             notif = create_notification(other_profile.id, "order", "Test", "Test body")

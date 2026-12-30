@@ -1,5 +1,7 @@
 import uuid
 
+import pytest
+
 from server.extensions import db
 from server.models import (
     Profile,
@@ -94,6 +96,7 @@ def create_order(client, token, shop_id, listing_id, qty=1, payment_method="cash
 
 
 class TestAdmin:
+    @pytest.mark.usefixtures("approve_new_shops")
     def test_get_metrics(self, client, app):
         admin_token = get_admin_token(app)
         retailer_token = get_auth_token(
@@ -104,7 +107,7 @@ class TestAdmin:
         )
         shop_id = create_shop(client, retailer_token, name="Metrics Shop")
         listing_id = create_listing(client, retailer_token, shop_id, title="Metrics Product")
-        order_id = create_order(client, buyer_token, shop_id, listing_id, payment_method="cash")
+        create_order(client, buyer_token, shop_id, listing_id, payment_method="cash")
 
         response = client.get(
             "/api/v1/admin/metrics", headers={"Authorization": f"Bearer {admin_token}"}
@@ -191,9 +194,7 @@ class TestAdmin:
 
     def test_admin_update_payout(self, client, app):
         admin_token = get_admin_token(app, email="admin-payout@example.com")
-        retailer_token = get_auth_token(
-            client, "payout-retailer@example.com", "password123", role="retailer"
-        )
+        get_auth_token(client, "payout-retailer@example.com", "password123", role="retailer")
         with app.app_context():
             profile = Profile.query.filter_by(user_id="payout-retailer@example.com").first()
             wallet = Wallet(owner_id=profile.id, balance=10000, currency="KES")
@@ -302,9 +303,7 @@ class TestAdmin:
 
     def test_list_payouts(self, client, app):
         admin_token = get_admin_token(app, email="admin-listpayouts@example.com")
-        retailer_token = get_auth_token(
-            client, "listpayouts-retailer@example.com", "password123", role="retailer"
-        )
+        get_auth_token(client, "listpayouts-retailer@example.com", "password123", role="retailer")
         with app.app_context():
             profile = Profile.query.filter_by(user_id="listpayouts-retailer@example.com").first()
             wallet = Wallet(owner_id=profile.id, balance=10000, currency="KES")

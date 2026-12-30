@@ -1,5 +1,6 @@
 from server.extensions import db
 from server.models import Dispute, Listing, Order, Profile, Shop, Wallet, WalletTransaction
+from server.services.notifications import tell
 from server.utils.errors import NotFound
 
 
@@ -30,6 +31,8 @@ def approve_shop(shop_id):
     shop = db.session.query(Shop).filter_by(id=shop_id).first()
     if not shop:
         raise NotFound("Shop not found")
+    if shop.status != "approved":
+        tell(shop.owner_id, "system", f"{shop.name} is approved", "Buyers can see your items now.")
     shop.status = "approved"
     db.session.commit()
     return shop
@@ -39,6 +42,8 @@ def suspend_shop(shop_id):
     shop = db.session.query(Shop).filter_by(id=shop_id).first()
     if not shop:
         raise NotFound("Shop not found")
+    if shop.status != "suspended":
+        tell(shop.owner_id, "system", f"{shop.name} was closed by an admin")
     shop.status = "suspended"
     db.session.commit()
     return shop

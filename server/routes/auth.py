@@ -1,5 +1,10 @@
 from flask import Blueprint, jsonify, make_response, request
-from flask_jwt_extended import jwt_required, set_access_cookies, unset_jwt_cookies
+from flask_jwt_extended import (
+    create_access_token,
+    jwt_required,
+    set_access_cookies,
+    unset_jwt_cookies,
+)
 
 from server.extensions import db, limiter
 from server.schemas.auth import ProfileUpdateSchema, UpgradeRetailerSchema
@@ -155,7 +160,16 @@ def upgrade_retailer():
         if not profile:
             return jsonify({"error": "not_found", "message": "Profile not found"}), 404
         shop = AuthService.upgrade_to_retailer(profile.id, validated)
-        return jsonify({"id": shop.id, "name": shop.name, "status": shop.status}), 201
+        # The old token still says "buyer", so the seller pages would turn it away.
+        token = create_access_token(
+            identity=profile.user_id,
+            additional_claims={"role": profile.role, "profile_id": profile.id},
+        )
+        response = jsonify(
+            {"id": shop.id, "name": shop.name, "status": shop.status, "access_token": token}
+        )
+        set_access_cookies(response, token)
+        return response, 201
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:

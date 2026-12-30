@@ -35,7 +35,7 @@ export function useAdminData(isAdmin = false): AdminData {
     let active = true;
     Promise.allSettled([
       api.getAdminMetrics(),
-      api.getAdminShops({ status: "pending", page: 1, per_page: 100 }),
+      api.getAdminShops({ page: 1, per_page: 100 }),
       api.getAdminUsers({ page: 1, per_page: 100 }),
       api.getAdminListings({ page: 1, per_page: 100 }),
       api.getAdminPayouts({ status: "pending", page: 1, per_page: 100 }),

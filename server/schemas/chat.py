@@ -9,6 +9,8 @@ class ConversationSchema(Schema):
     shop_id = fields.Str(dump_only=True)
     buyer_id = fields.Str(dump_only=True)
     listing_id = fields.Str(dump_only=True, allow_none=True)
+    with_name = fields.Str(dump_only=True)
+    listing_title = fields.Str(dump_only=True, allow_none=True)
     last_message = fields.Str(dump_only=True)
     unread_count = fields.Int(dump_only=True)
     created_at = fields.DateTime(dump_only=True)

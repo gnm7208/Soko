@@ -27,6 +27,10 @@ class Shop(db.Model):
         db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
     )
 
+    @property
+    def featured(self):
+        return self.featured_until is not None and self.featured_until > datetime.utcnow()
+
     owner = db.relationship("Profile", back_populates="shop")
     listings = db.relationship("Listing", back_populates="shop", cascade="all, delete-orphan")
     conversations = db.relationship("Conversation", back_populates="shop")

@@ -27,3 +27,18 @@ def app():
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def approve_new_shops(app):
+    """Shops wait for an admin before they can sell. Tests about something else skip the wait."""
+    from sqlalchemy import event
+
+    from server.models import Shop
+
+    def approve(mapper, connection, shop):
+        shop.status = "approved"
+
+    event.listen(Shop, "before_insert", approve)
+    yield
+    event.remove(Shop, "before_insert", approve)

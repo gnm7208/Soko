@@ -1,5 +1,7 @@
 import io
 
+import pytest
+
 
 def get_auth_token(
     client, email, password="password123", full_name="Shop Owner", phone=None, role="retailer"
@@ -62,6 +64,7 @@ def test_create_shop_validation_error(client):
     assert "error" in resp.get_json()
 
 
+@pytest.mark.usefixtures("approve_new_shops")
 def test_list_shops(client):
     token = get_auth_token(client, "shop-list@example.com")
     client.post(

@@ -8,6 +8,7 @@ class PromotionSchema(Schema):
     id = fields.Str(dump_only=True)
     shop_id = fields.Str(dump_only=True)
     listing_id = fields.Str(dump_only=True)
+    type = fields.Str(dump_only=True)
     discount_pct = fields.Int(dump_only=True, validate=validate.Range(min=1, max=99))
     starts_at = fields.DateTime(dump_only=True)
     ends_at = fields.DateTime(dump_only=True)
