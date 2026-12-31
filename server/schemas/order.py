@@ -48,6 +48,7 @@ class OrderSchema(Schema):
     created_at = fields.DateTime(dump_only=True)
     listing_title = fields.Method("get_listing_title", dump_only=True)
     listing_image = fields.Method("get_listing_image", dump_only=True)
+    rating = fields.Int(attribute="review.rating", dump_only=True)
 
     def get_listing_title(self, obj):
         first_item = obj.items[0] if obj.items else None

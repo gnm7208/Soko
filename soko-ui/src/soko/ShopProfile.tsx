@@ -7,6 +7,7 @@ import { ListingCard } from "./ListingCard";
 import { Photo, ShopLogo } from "./Photo";
 import { directionsUrl } from "./place";
 import { Rating } from "./Shared";
+import { ShopReviews } from "./ShopReviews";
 
 interface ShopProfileProps {
   shop: Shop;
@@ -40,6 +41,7 @@ export function ShopProfile({ shop, listings, canMessage, onBack, onOpenListing,
         {shop.description && <p className="max-w-2xl whitespace-pre-line px-5 pb-5 font-body text-sm leading-relaxed">{shop.description}</p>}
       </div>
       <section><h2 className="mb-4 font-heading text-xl font-semibold">{shopListings.length === 0 ? "Nothing on sale right now" : shopListings.length === 1 ? "1 item on sale" : `${shopListings.length} items on sale`}</h2><div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">{shopListings.map((listing) => <ListingCard key={listing.id} listing={listing} shop={shop} onOpen={onOpenListing} />)}</div></section>
+      <ShopReviews shopId={shop.id} count={shop.reviews} />
     </div>
   );
 }

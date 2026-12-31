@@ -5,7 +5,8 @@ from server.extensions import db
 from server.models import Dispute, Order
 from server.schemas.dispute import DisputeCreateSchema, DisputeSchema
 from server.utils.auth import get_current_profile
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("disputes", __name__)
 
@@ -37,8 +38,7 @@ def create_dispute():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/disputes/mine", methods=["GET"])
@@ -48,8 +48,7 @@ def list_my_disputes():
         profile = get_current_profile()
         if not profile:
             raise NotFound("Profile not found")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         query = db.session.query(Dispute).filter_by(raised_by=profile.id)
         total = query.count()
         items = (
@@ -71,4 +70,4 @@ def list_my_disputes():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

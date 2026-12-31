@@ -3,8 +3,9 @@ import os
 from flask import Flask, jsonify, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from server.config import config_by_name
+from server.config import DEV_SECRET, config_by_name
 from server.extensions import db, init_extensions
+from server.utils.errors import register_error_handlers
 
 
 def create_app():
@@ -17,11 +18,13 @@ def create_app():
         # internally with X-Forwarded-Proto: https. Without ProxyFix, Talisman's
         # force_https never sees a secure request and redirect-loops forever.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+        if app.config["JWT_SECRET_KEY"] == DEV_SECRET:
+            # With the secret from this repository anybody could sign in as the admin.
+            raise RuntimeError("Set JWT_SECRET_KEY before running in production")
 
     init_extensions(app)
 
-    with app.app_context():
-        pass
+    register_error_handlers(app)
 
     from server.routes.admin import bp as admin_bp
     from server.routes.auth import bp as auth_bp

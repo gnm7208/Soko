@@ -118,7 +118,7 @@ class TestDisputes:
             headers={"Authorization": f"Bearer {other_token}"},
             json={"order_id": order_id, "reason": "Not my order"},
         )
-        assert resp.status_code == 400
+        assert resp.status_code == 403
         assert "error" in resp.get_json()
 
     def test_list_my_disputes(self, client):

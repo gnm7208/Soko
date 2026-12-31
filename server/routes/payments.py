@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from server.extensions import db, limiter
@@ -6,7 +6,7 @@ from server.models import Order, Payment
 from server.schemas.payment import PaymentIntentSchema, PaymentSchema
 from server.services.payment_webhooks import PaymentWebhookService
 from server.utils.auth import buyer_required, get_current_profile
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
 
 bp = Blueprint("payments", __name__)
 
@@ -41,8 +41,7 @@ def create_payment_intent():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/webhooks/stripe", methods=["POST"])
@@ -51,12 +50,14 @@ def stripe_webhook():
     try:
         payload = request.get_data()
         sig_header = request.headers.get("Stripe-Signature")
-        result = PaymentWebhookService.handle_stripe(payload, sig_header)
+        result = PaymentWebhookService.handle_stripe(
+            payload, sig_header, current_app.config["STRIPE_WEBHOOK_SECRET"]
+        )
         return jsonify(result), 200
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/webhooks/flutterwave", methods=["POST"])
@@ -65,12 +66,14 @@ def flutterwave_webhook():
     try:
         payload = request.get_data()
         sig_header = request.headers.get("verif-hash")
-        result = PaymentWebhookService.handle_flutterwave(payload, sig_header)
+        result = PaymentWebhookService.handle_flutterwave(
+            payload, sig_header, current_app.config["FLUTTERWAVE_WEBHOOK_SECRET"]
+        )
         return jsonify(result), 200
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/webhooks/paystack", methods=["POST"])
@@ -78,12 +81,12 @@ def flutterwave_webhook():
 def paystack_webhook():
     try:
         payload = request.get_data()
-        sig_header = request.headers.get("X-Hub-Signature-256") or request.headers.get(
-            "x-hub-signature-256"
+        sig_header = request.headers.get("X-Paystack-Signature")
+        result = PaymentWebhookService.handle_paystack(
+            payload, sig_header, current_app.config["PAYSTACK_SECRET_KEY"]
         )
-        result = PaymentWebhookService.handle_paystack(payload, sig_header)
         return jsonify(result), 200
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

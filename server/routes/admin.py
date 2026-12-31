@@ -5,15 +5,12 @@ from server.schemas.admin import MetricsSchema
 from server.schemas.dispute import DisputeResolveSchema, DisputeSchema
 from server.schemas.listing import ListingSchema
 from server.schemas.shop import ShopSchema
-from server.services import admin_service, featured
+from server.services import admin_service, featured, wallet_service
 from server.utils.auth import admin_required, get_current_profile
-from server.utils.errors import APIError, NotFound
+from server.utils.errors import APIError, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("admin", __name__)
-
-
-def _page_args():
-    return request.args.get("page", 1, type=int), request.args.get("per_page", 20, type=int)
 
 
 def _paginated(items, page, per_page, total, total_pages):
@@ -35,7 +32,7 @@ def get_metrics():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/shops", methods=["GET"])
@@ -43,7 +40,7 @@ def get_metrics():
 @admin_required
 def list_shops():
     try:
-        page, per_page = _page_args()
+        page, per_page = page_args()
         status = request.args.get("status")
         items, total, total_pages = admin_service.list_shops(status, page, per_page)
         return jsonify(
@@ -52,7 +49,7 @@ def list_shops():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/shops/<shop_id>/approve", methods=["PATCH"])
@@ -65,7 +62,7 @@ def approve_shop(shop_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/shops/<shop_id>/suspend", methods=["PATCH"])
@@ -78,7 +75,7 @@ def suspend_shop(shop_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/shops/<shop_id>/feature", methods=["PUT", "DELETE"])
@@ -95,7 +92,7 @@ def feature_shop(shop_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/users", methods=["GET"])
@@ -103,7 +100,7 @@ def feature_shop(shop_id):
 @admin_required
 def list_users():
     try:
-        page, per_page = _page_args()
+        page, per_page = page_args()
         role = request.args.get("role")
         items, total, total_pages = admin_service.list_users(role, page, per_page)
         dumped = [admin_service.dump_user(profile) for profile in items]
@@ -111,7 +108,7 @@ def list_users():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/listings", methods=["GET"])
@@ -119,7 +116,7 @@ def list_users():
 @admin_required
 def list_listings():
     try:
-        page, per_page = _page_args()
+        page, per_page = page_args()
         status = request.args.get("status")
         shop_id = request.args.get("shop_id")
         items, total, total_pages = admin_service.list_admin_listings(
@@ -131,7 +128,7 @@ def list_listings():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/listings/<listing_id>", methods=["PATCH"])
@@ -145,7 +142,7 @@ def update_listing_admin(listing_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/payouts", methods=["GET"])
@@ -153,14 +150,14 @@ def update_listing_admin(listing_id):
 @admin_required
 def list_payouts():
     try:
-        page, per_page = _page_args()
+        page, per_page = page_args()
         status = request.args.get("status", "pending")
         items, total, total_pages = admin_service.list_payouts(status, page, per_page)
         return jsonify(_paginated(items, page, per_page, total, total_pages)), 200
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/payouts/<payout_id>", methods=["PATCH"])
@@ -172,7 +169,7 @@ def update_payout(payout_id):
         status = data.get("status")
         if not status:
             raise APIError("status is required", status_code=400)
-        txn = admin_service.update_payout(payout_id, status)
+        txn = wallet_service.settle_payout(payout_id, status)
         return (
             jsonify(
                 {
@@ -188,7 +185,7 @@ def update_payout(payout_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/disputes", methods=["GET"])
@@ -196,7 +193,7 @@ def update_payout(payout_id):
 @admin_required
 def list_disputes():
     try:
-        page, per_page = _page_args()
+        page, per_page = page_args()
         status = request.args.get("status")
         items, total, total_pages = admin_service.list_disputes(status, page, per_page)
         return jsonify(
@@ -205,7 +202,7 @@ def list_disputes():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/admin/disputes/<dispute_id>", methods=["PATCH"])
@@ -228,4 +225,4 @@ def resolve_dispute(dispute_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

@@ -130,7 +130,7 @@ def test_create_order_invalid_shop(client, buyer_token, listing_id):
             "payment_method": "cash",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
 
 
 def test_create_order_missing_items(client, buyer_token, shop_id):
@@ -142,7 +142,7 @@ def test_create_order_missing_items(client, buyer_token, shop_id):
             "payment_method": "cash",
         },
     )
-    assert resp.status_code == 500
+    assert resp.status_code == 400
 
 
 def test_get_order_success(client, buyer_token, order_id):
@@ -221,7 +221,7 @@ def test_get_order_not_found(client, buyer_token):
     resp = client.get(
         "/api/v1/orders/nonexistent-id", headers={"Authorization": f"Bearer {buyer_token}"}
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
 
 
 def test_get_order_forbidden(client, buyer_token, retailer_token, shop_id, listing_id):
@@ -241,7 +241,7 @@ def test_get_order_forbidden(client, buyer_token, retailer_token, shop_id, listi
     resp = client.get(
         f"/api/v1/orders/{other_order_id}", headers={"Authorization": f"Bearer {buyer_token}"}
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 403
 
 
 def test_advance_order_status_flow(client, retailer_token, order_id):
@@ -305,7 +305,7 @@ def test_cancel_order_forbidden(client, buyer_token, retailer_token, shop_id, li
         f"/api/v1/orders/{other_order_id}/cancel",
         headers={"Authorization": f"Bearer {buyer_token}"},
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 403
 
 
 def test_cancel_order_unauthorized(client, order_id):

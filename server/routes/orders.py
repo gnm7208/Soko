@@ -7,7 +7,8 @@ from server.schemas.order import OrderCreateSchema, OrderSchema
 from server.services.notifications import tell
 from server.services.order_state_machine import OrderStateMachine
 from server.utils.auth import buyer_required, get_current_profile
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("orders", __name__)
 
@@ -41,8 +42,7 @@ def list_orders():
         profile = get_current_profile()
         if not profile:
             raise NotFound("Profile not found")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         status = request.args.get("status")
         query = db.session.query(Order)
         if profile.role == "buyer":
@@ -74,7 +74,7 @@ def list_orders():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/orders/<order_id>", methods=["GET"])
@@ -98,7 +98,7 @@ def get_order(order_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/orders", methods=["POST"])
@@ -168,8 +168,7 @@ def create_order():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/orders/<order_id>/status", methods=["PATCH"])
@@ -200,8 +199,7 @@ def update_order_status(order_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/orders/<order_id>/cancel", methods=["POST"])
@@ -236,5 +234,4 @@ def cancel_order(order_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

@@ -98,6 +98,7 @@ export function normalizeOrder(raw: ApiOrder, shopNames: Map<string, string>): O
     date: displayDate(raw.created_at),
     createdAt: raw.created_at,
     address: raw.delivery_method === "delivery" ? (raw.delivery_address ?? "") : undefined,
+    rating: raw.rating,
   };
 }
 

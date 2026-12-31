@@ -114,7 +114,7 @@ def test_create_category_validation_error(client, app):
             "slug": "bad",
         },
     )
-    assert resp.status_code == 500
+    assert resp.status_code == 400
     assert "error" in resp.get_json()
 
 
@@ -164,7 +164,7 @@ def test_update_category_not_found(client, app):
             "name": "Ghost",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 

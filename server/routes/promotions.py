@@ -7,7 +7,8 @@ from server.extensions import db
 from server.models import Listing, Promotion, Shop
 from server.schemas.promotion import PromotionCreateSchema, PromotionSchema
 from server.utils.auth import get_current_profile, retailer_required
-from server.utils.errors import APIError, NotFound
+from server.utils.errors import APIError, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("promotions", __name__)
 
@@ -59,7 +60,7 @@ def create_promotion():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/promotions", methods=["GET"])
@@ -71,8 +72,7 @@ def list_promotions():
         if not profile:
             raise NotFound("Profile not found")
         shop = _shop_for_profile(profile)
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         query = db.session.query(Promotion).filter_by(shop_id=shop.id)
         total = query.count()
         items = (
@@ -99,7 +99,7 @@ def list_promotions():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/promotions/<promotion_id>", methods=["DELETE"])
@@ -120,4 +120,4 @@ def cancel_promotion(promotion_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

@@ -1,14 +1,16 @@
 import os
 from datetime import timedelta
 
+DEV_SECRET = "dev-secret"
+
 
 class Config:
-    SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret")
+    SECRET_KEY = os.getenv("JWT_SECRET_KEY", DEV_SECRET)
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL", "postgresql://soko:soko_password@localhost:5432/soko"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret")
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", DEV_SECRET)
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(seconds=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRES", 900)))
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(
         seconds=int(os.getenv("JWT_REFRESH_TOKEN_EXPIRES", 2592000))

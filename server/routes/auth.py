@@ -11,7 +11,7 @@ from server.schemas.auth import ProfileUpdateSchema, UpgradeRetailerSchema
 from server.services.auth_service import AuthService
 from server.services.storage import upload_image
 from server.utils.auth import get_current_profile
-from server.utils.errors import APIError
+from server.utils.errors import APIError, unexpected
 
 bp = Blueprint("auth", __name__)
 
@@ -28,7 +28,7 @@ def register():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/auth/login", methods=["POST"])
@@ -43,7 +43,7 @@ def login():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/auth/logout", methods=["POST"])
@@ -90,7 +90,7 @@ def get_me():
             }
         ), 200
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/auth/me", methods=["PATCH"])
@@ -117,7 +117,7 @@ def update_me():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/auth/me/avatar", methods=["POST"])
@@ -145,8 +145,7 @@ def upload_my_avatar():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/auth/upgrade-retailer", methods=["POST"])
@@ -173,4 +172,4 @@ def upgrade_retailer():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

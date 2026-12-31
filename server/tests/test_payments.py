@@ -1,4 +1,7 @@
+import hashlib
+import hmac
 import json
+import time
 
 import pytest
 
@@ -118,7 +121,7 @@ def test_create_payment_intent_forbidden(client, order_id):
             "provider": "stripe",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 403
 
 
 def test_create_payment_intent_invalid_provider(client, buyer_token, order_id):
@@ -130,7 +133,7 @@ def test_create_payment_intent_invalid_provider(client, buyer_token, order_id):
             "provider": "invalid_provider",
         },
     )
-    assert resp.status_code == 500
+    assert resp.status_code == 400
 
 
 def test_create_payment_intent_order_not_found(client, buyer_token):
@@ -142,7 +145,7 @@ def test_create_payment_intent_order_not_found(client, buyer_token):
             "provider": "stripe",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
 
 
 def _setup_payment(client, order_id, provider, provider_ref):
@@ -162,115 +165,87 @@ def _setup_payment(client, order_id, provider, provider_ref):
         return payment.id
 
 
-def test_stripe_webhook_success(client, buyer_token, retailer_token, order_id):
-    _setup_payment(client, order_id, "stripe", "pi_12345")
+def sign(provider, payload, secret, stamp=None):
+    if provider == "stripe":
+        stamp = stamp or int(time.time())
+        mac = hmac.new(secret.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest()
+        return {"Stripe-Signature": f"t={stamp},v1={mac}"}
+    if provider == "flutterwave":
+        return {"verif-hash": secret}
+    return {"X-Paystack-Signature": hmac.new(secret.encode(), payload, hashlib.sha512).hexdigest()}
 
+
+def message(provider, ref, amount):
+    return json.dumps(
+        {
+            "stripe": {
+                "type": "payment_intent.succeeded",
+                "data": {"object": {"id": ref, "amount": amount}},
+            },
+            "flutterwave": {"status": "successful", "tx_ref": ref, "amount": amount},
+            "paystack": {"event": "charge.success", "data": {"reference": ref, "amount": amount}},
+        }[provider]
+    ).encode()
+
+
+def order_state(client, token, order_id):
+    order = client.get(
+        f"/api/v1/orders/{order_id}", headers={"Authorization": f"Bearer {token}"}
+    ).get_json()
+    return order["status"], order["payment_status"]
+
+
+# Stripe and Paystack count in cents, Flutterwave in shillings. The order costs 2000.
+@pytest.mark.parametrize(
+    "provider,setting,full",
+    [
+        ("stripe", "STRIPE_WEBHOOK_SECRET", 200000),
+        ("flutterwave", "FLUTTERWAVE_WEBHOOK_SECRET", 2000),
+        ("paystack", "PAYSTACK_SECRET_KEY", 200000),
+    ],
+)
+def test_webhook_marks_paid_only_when_signed(
+    client, buyer_token, retailer_token, order_id, provider, setting, full
+):
+    _setup_payment(client, order_id, provider, "ref-1")
     client.patch(
         f"/api/v1/orders/{order_id}/status",
         headers={"Authorization": f"Bearer {retailer_token}"},
         json={"status": "confirmed"},
     )
-    with client.application.app_context():
-        from server.extensions import db
 
-        db.session.commit()
+    def post(payload, headers):
+        return client.post(
+            f"/api/v1/webhooks/{provider}",
+            data=payload,
+            content_type="application/json",
+            headers=headers,
+        ).status_code
 
-    payload = json.dumps(
-        {
-            "type": "payment_intent.succeeded",
-            "data": {"object": {"id": "pi_12345", "amount": 2000}},
-        }
-    ).encode("utf-8")
+    paid = message(provider, "ref-1", full)
+    # Nobody has set a secret yet, so nothing can be checked and nothing is believed.
+    assert post(paid, sign(provider, paid, "")) == 503
 
+    client.application.config[setting] = "whsec"
+    assert post(paid, {}) == 400
+    assert post(paid, sign(provider, paid, "guess")) == 400
+    short = message(provider, "ref-1", full - 1)
+    assert post(short, sign(provider, short, "whsec")) == 400
+    unknown = message(provider, "ref-2", full)
+    assert post(unknown, sign(provider, unknown, "whsec")) == 404
+    assert order_state(client, buyer_token, order_id) == ("confirmed", "pending")
+
+    assert post(paid, sign(provider, paid, "whsec")) == 200
+    assert order_state(client, buyer_token, order_id) == ("paid", "paid")
+    assert post(paid, sign(provider, paid, "whsec")) == 200  # providers send twice
+
+
+def test_stripe_webhook_refuses_old_messages(client):
+    client.application.config["STRIPE_WEBHOOK_SECRET"] = "whsec"
+    paid = message("stripe", "ref-1", 1)
     resp = client.post(
         "/api/v1/webhooks/stripe",
-        data=payload,
-        content_type="application/json",
-        headers={"Stripe-Signature": "test-signature"},
+        data=paid,
+        headers=sign("stripe", paid, "whsec", stamp=int(time.time()) - 3600),
     )
-    assert resp.status_code == 500
-
-    from server.models import Payment
-
-    with client.application.app_context():
-        payment = (
-            db.session.query(Payment).filter_by(provider="stripe", provider_ref="pi_12345").first()
-        )
-        assert payment is not None
-        assert payment.status == "pending"
-
-
-def test_stripe_webhook_not_found(client):
-    payload = json.dumps(
-        {
-            "type": "payment_intent.succeeded",
-            "data": {"object": {"id": "pi_nonexistent", "amount": 2000}},
-        }
-    ).encode("utf-8")
-
-    resp = client.post(
-        "/api/v1/webhooks/stripe",
-        data=payload,
-        content_type="application/json",
-        headers={"Stripe-Signature": "test-signature"},
-    )
-    assert resp.status_code == 500
-
-
-def test_flutterwave_webhook_success(client, buyer_token, retailer_token, order_id):
-    _setup_payment(client, order_id, "flutterwave", "flw_12345")
-
-    client.patch(
-        f"/api/v1/orders/{order_id}/status",
-        headers={"Authorization": f"Bearer {retailer_token}"},
-        json={"status": "confirmed"},
-    )
-    with client.application.app_context():
-        from server.extensions import db
-
-        db.session.commit()
-
-    payload = json.dumps(
-        {
-            "status": "successful",
-            "tx_ref": "flw_12345",
-            "amount": "2000",
-        }
-    ).encode("utf-8")
-
-    resp = client.post(
-        "/api/v1/webhooks/flutterwave",
-        data=payload,
-        content_type="application/json",
-        headers={"verif-hash": "test-hash"},
-    )
-    assert resp.status_code == 500
-
-
-def test_paystack_webhook_success(client, buyer_token, retailer_token, order_id):
-    _setup_payment(client, order_id, "paystack", "pay_12345")
-
-    client.patch(
-        f"/api/v1/orders/{order_id}/status",
-        headers={"Authorization": f"Bearer {retailer_token}"},
-        json={"status": "confirmed"},
-    )
-    with client.application.app_context():
-        from server.extensions import db
-
-        db.session.commit()
-
-    payload = json.dumps(
-        {
-            "event": "charge.success",
-            "data": {"reference": "pay_12345", "amount": 2000},
-        }
-    ).encode("utf-8")
-
-    resp = client.post(
-        "/api/v1/webhooks/paystack",
-        data=payload,
-        content_type="application/json",
-        headers={"X-Hub-Signature-256": "test-sig"},
-    )
-    assert resp.status_code == 500
+    assert resp.status_code == 400

@@ -157,7 +157,7 @@ class TestAdmin:
             "/api/v1/admin/shops/nonexistent-shop-id/approve",
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_suspend_shop(self, client, app):
         admin_token = get_admin_token(app, email="admin-suspend@example.com")
@@ -197,6 +197,7 @@ class TestAdmin:
         get_auth_token(client, "payout-retailer@example.com", "password123", role="retailer")
         with app.app_context():
             profile = Profile.query.filter_by(user_id="payout-retailer@example.com").first()
+            profile_id = profile.id
             wallet = Wallet(owner_id=profile.id, balance=10000, currency="KES")
             db.session.add(wallet)
             db.session.commit()
@@ -221,6 +222,31 @@ class TestAdmin:
         data = response.get_json()
         assert data["status"] == "approved"
         assert data["amount"] == 5000
+        with app.app_context():
+            assert Wallet.query.filter_by(owner_id=profile_id).first().balance == 5000
+
+        def answer(status, payout=payout_id):
+            return client.patch(
+                f"/api/v1/admin/payouts/{payout}",
+                headers={"Authorization": f"Bearer {admin_token}"},
+                json={"status": status},
+            ).status_code
+
+        # Answered once is answered for good, so the money cannot leave twice.
+        assert answer("approved") == 409
+        assert answer("pending") == 400
+        with app.app_context():
+            wallet = Wallet.query.filter_by(owner_id=profile_id).first()
+            assert wallet.balance == 5000
+            asked = WalletTransaction(wallet_id=wallet.id, type="payout", amount=2000)
+            paid_in = WalletTransaction(wallet_id=wallet.id, type="credit", amount=2000)
+            db.session.add_all([asked, paid_in])
+            db.session.commit()
+            asked_id, paid_in_id = asked.id, paid_in.id
+        assert answer("approved", paid_in_id) == 404
+        assert answer("rejected", asked_id) == 200
+        with app.app_context():
+            assert Wallet.query.filter_by(owner_id=profile_id).first().balance == 5000
 
     def test_admin_non_admin_forbidden(self, client):
         retailer_token = get_auth_token(

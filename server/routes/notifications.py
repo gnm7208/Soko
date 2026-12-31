@@ -1,13 +1,14 @@
 from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
 from server.extensions import db
 from server.models import Notification
 from server.schemas.notification import NotificationSchema
 from server.utils.auth import get_current_profile
-from server.utils.errors import APIError, NotFound
+from server.utils.errors import APIError, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("notifications", __name__)
 
@@ -27,8 +28,7 @@ def list_notifications():
         profile = get_current_profile()
         if not profile:
             raise NotFound("Profile not found")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         query = db.session.query(Notification).filter_by(user_id=profile.id)
         total = query.count()
         items = (
@@ -55,7 +55,7 @@ def list_notifications():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/notifications/<notification_id>/read", methods=["PATCH"])
@@ -77,7 +77,7 @@ def mark_read(notification_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/notifications/mark-all-read", methods=["POST"])
@@ -95,4 +95,4 @@ def mark_all_read():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

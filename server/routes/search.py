@@ -7,7 +7,8 @@ from server.extensions import db
 from server.models import Listing, Shop
 from server.schemas.listing import ListingSchema
 from server.services.featured import featured_first
-from server.utils.errors import APIError
+from server.utils.errors import APIError, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("search", __name__)
 
@@ -50,8 +51,7 @@ def _sort_clause(sort):
 def search():
     try:
         q = request.args.get("q")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         category_id = request.args.get("category_id")
         min_price = request.args.get("min_price", type=int)
         max_price = request.args.get("max_price", type=int)
@@ -108,4 +108,4 @@ def search():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

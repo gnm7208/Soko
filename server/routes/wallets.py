@@ -9,8 +9,10 @@ from server.schemas.wallet import (
     WalletSchema,
     WalletTransactionSchema,
 )
+from server.services import wallet_service
 from server.utils.auth import get_current_profile, retailer_required
-from server.utils.errors import APIError, NotFound
+from server.utils.errors import APIError, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("wallets", __name__)
 
@@ -26,11 +28,12 @@ def get_my_wallet():
         if not wallet:
             raise NotFound("Wallet not found")
         wallet.user_id = wallet.owner_id
+        wallet.available = wallet_service.available(wallet)
         return jsonify(WalletSchema().dump(wallet)), 200
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/wallets/me/transactions", methods=["GET"])
@@ -40,8 +43,7 @@ def list_transactions():
         profile = get_current_profile()
         if not profile:
             raise NotFound("Profile not found")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         query = (
             db.session.query(WalletTransaction)
             .join(Wallet, WalletTransaction.wallet_id == Wallet.id)
@@ -70,7 +72,7 @@ def list_transactions():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/wallets/payout-request", methods=["POST"])
@@ -84,23 +86,10 @@ def request_payout():
         data = request.get_json() or {}
         schema = PayoutCreateSchema()
         validated = schema.load(data)
-        wallet = db.session.query(Wallet).filter_by(owner_id=profile.id).first()
-        if not wallet:
-            raise NotFound("Wallet not found")
-        if wallet.balance < validated["amount"]:
-            raise APIError("Insufficient wallet balance", status_code=400)
-        txn = WalletTransaction(
-            wallet_id=wallet.id,
-            type="payout",
-            amount=validated["amount"],
-            ref="payout-request",
-            status="pending",
-        )
-        db.session.add(txn)
-        db.session.commit()
+        txn = wallet_service.request_payout(profile.id, validated["amount"])
         txn.note = validated.get("note")
         return jsonify(PayoutRequestSchema().dump(txn)), 201
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

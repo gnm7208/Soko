@@ -66,7 +66,7 @@ class TestWallets:
         response = client.get(
             "/api/v1/wallets/me", headers={"Authorization": f"Bearer {retailer_token}"}
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_list_transactions(self, client, app):
         retailer_token = get_auth_token(
@@ -188,4 +188,24 @@ class TestWallets:
             headers={"Authorization": f"Bearer {retailer_token}"},
             json={"amount": 0},
         )
-        assert response.status_code == 500
+        assert response.status_code == 400
+
+    def test_cannot_ask_for_the_same_money_twice(self, client, app):
+        token = get_auth_token(client, "twice@example.com", "password123", role="retailer")
+        with app.app_context():
+            profile = Profile.query.filter_by(user_id="twice@example.com").first()
+            db.session.add(Wallet(owner_id=profile.id, balance=1000, currency="KES"))
+            db.session.commit()
+        headers = {"Authorization": f"Bearer {token}"}
+
+        def ask(amount):
+            return client.post(
+                "/api/v1/wallets/payout-request", headers=headers, json={"amount": amount}
+            ).status_code
+
+        assert ask(700) == 201
+        assert ask(400) == 400
+        wallet = client.get("/api/v1/wallets/me", headers=headers).get_json()
+        assert (wallet["balance"], wallet["available"]) == (1000, 300)
+        assert ask(300) == 201
+        assert ask(1) == 400

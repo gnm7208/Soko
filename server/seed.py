@@ -1,6 +1,8 @@
+import os
 import random
 import uuid
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
 import bcrypt
 
@@ -487,6 +489,30 @@ ORDER_COUNT = 45
 MAX_DISPUTES = 6
 
 
+def hashed(password):
+    password = os.getenv("SEED_PASSWORD") or password
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def check_target(url, password):
+    """Refuses to fill a database elsewhere unless it is given a password for the sample accounts.
+
+    Seeding empties the database first, and the usual sample passwords can be read by anybody in this file.
+    """
+    here = url.startswith("sqlite") or urlsplit(url).hostname in (
+        "localhost",
+        "127.0.0.1",
+        "db",
+        "postgres",
+    )
+    if not here and len(password or "") < 12:
+        raise SystemExit(
+            "This database is not on this computer. Seeding EMPTIES it first, then adds sample accounts.\n"
+            "If that is what you want, set SEED_PASSWORD (12 characters or more). It becomes the password "
+            "of every sample account, the admin included."
+        )
+
+
 def make_profile(email, role, full_name, phone, avatar_id, password):
     return Profile(
         id=str(uuid.uuid4()),
@@ -495,12 +521,13 @@ def make_profile(email, role, full_name, phone, avatar_id, password):
         full_name=full_name,
         phone=phone,
         avatar_url=unsplash(avatar_id, w=200, h=200, q=70),
-        password_hash=bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8"),
+        password_hash=hashed(password),
     )
 
 
 def seed():
     app = create_app()
+    check_target(app.config["SQLALCHEMY_DATABASE_URI"], os.getenv("SEED_PASSWORD"))
     with app.app_context():
         db.drop_all()
         db.create_all()
@@ -513,7 +540,7 @@ def seed():
             full_name="Admin User",
             phone="+254700000000",
             avatar_url=unsplash(AVATAR_IDS[0], w=200, h=200, q=70),
-            password_hash=bcrypt.hashpw(b"admin123", bcrypt.gensalt()).decode("utf-8"),
+            password_hash=hashed("admin123"),
         )
         db.session.add(admin)
 
@@ -598,8 +625,6 @@ def seed():
                 lat=spec["lat"],
                 lng=spec["lng"],
                 status=spec["status"],
-                rating_avg=round(rng.uniform(4.2, 5.0), 1),
-                rating_count=rng.randint(20, 320),
             )
             db.session.add(shop)
             shops.append(shop)
@@ -748,6 +773,9 @@ def seed():
         print(
             f"  {len(listings)} listings across {len(CATEGORIES)} categories, {ORDER_COUNT} orders, {disputes_created} disputes"
         )
+        if os.getenv("SEED_PASSWORD"):
+            print("Admin: admin@soko.local. Every account uses SEED_PASSWORD.")
+            return
         print("Admin:    admin@soko.local / admin123")
         print("Buyer:    buyer@example.com / buyer123")
         print("Retailer: retailer@example.com / retailer123")

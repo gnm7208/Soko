@@ -8,6 +8,7 @@ class WalletSchema(Schema):
     id = fields.Str(dump_only=True)
     user_id = fields.Str(dump_only=True)
     balance = fields.Int(dump_only=True)
+    available = fields.Int(dump_only=True)
     currency = fields.Str(dump_only=True)
     created_at = fields.DateTime(dump_only=True)
 
@@ -18,9 +19,10 @@ class WalletTransactionSchema(Schema):
 
     id = fields.Str(dump_only=True)
     wallet_id = fields.Str(dump_only=True)
-    type = fields.Str(dump_only=True, validate=validate.OneOf(["credit", "debit"]))
+    type = fields.Str(dump_only=True, validate=validate.OneOf(["credit", "debit", "payout"]))
     amount = fields.Int(dump_only=True)
     ref = fields.Str(dump_only=True, allow_none=True)
+    status = fields.Str(dump_only=True)
     description = fields.Str(dump_only=True, allow_none=True)
     created_at = fields.DateTime(dump_only=True)
 

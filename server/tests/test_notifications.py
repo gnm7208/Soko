@@ -103,7 +103,7 @@ class TestNotifications:
             "/api/v1/notifications/nonexistent-id/read",
             headers={"Authorization": f"Bearer {user_token}"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_mark_notification_read_wrong_user(self, client, app):
         user_token = get_auth_token(client, "notif-wrong@example.com", "password123", role="buyer")
@@ -117,7 +117,7 @@ class TestNotifications:
             f"/api/v1/notifications/{notif_id}/read",
             headers={"Authorization": f"Bearer {user_token}"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_mark_all_read(self, client, app):
         user_token = get_auth_token(

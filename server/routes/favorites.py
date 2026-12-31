@@ -1,11 +1,12 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
 from server.extensions import db
 from server.models import Favorite, Listing
 from server.schemas.listing import ListingSchema
 from server.utils.auth import buyer_required, get_current_profile
-from server.utils.errors import APIError, NotFound
+from server.utils.errors import APIError, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("favorites", __name__)
 
@@ -33,8 +34,7 @@ def toggle_favorite(listing_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/favorites", methods=["GET"])
@@ -45,8 +45,7 @@ def list_favorites():
         profile = get_current_profile()
         if not profile:
             raise NotFound("Profile not found")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         query = db.session.query(Listing).join(Favorite).filter(Favorite.user_id == profile.id)
         total = query.count()
         items = query.limit(per_page).offset((page - 1) * per_page).all()
@@ -64,4 +63,4 @@ def list_favorites():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

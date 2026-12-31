@@ -67,6 +67,16 @@ def create_order(client, token, shop_id, listing_id, qty=1, payment_method="cash
     return response.get_json()["id"]
 
 
+def deliver(client, token, order_id):
+    for status in ("confirmed", "paid", "preparing", "out_for_delivery", "delivered"):
+        response = client.patch(
+            f"/api/v1/orders/{order_id}/status",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"status": status},
+        )
+        assert response.status_code == 200
+
+
 class TestReviews:
     def test_create_review(self, client):
         buyer_token = get_auth_token(
@@ -80,11 +90,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         response = client.post(
             "/api/v1/reviews",
@@ -114,11 +120,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         response = client.post(
             "/api/v1/reviews",
@@ -145,11 +147,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         client.post(
             "/api/v1/reviews",
@@ -190,7 +188,7 @@ class TestReviews:
                 "rating": 5,
             },
         )
-        assert response.status_code == 201
+        assert response.status_code == 409
 
     def test_create_review_invalid_rating(self, client):
         buyer_token = get_auth_token(
@@ -204,11 +202,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         response = client.post(
             "/api/v1/reviews",
@@ -218,7 +212,7 @@ class TestReviews:
                 "rating": 6,
             },
         )
-        assert response.status_code == 500
+        assert response.status_code == 400
 
     def test_list_shop_reviews(self, client):
         buyer_token = get_auth_token(
@@ -232,11 +226,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         client.post(
             "/api/v1/reviews",
@@ -255,6 +245,20 @@ class TestReviews:
         assert len(data["items"]) == 1
         assert data["items"][0]["rating"] == 4
         assert data["total"] == 1
+        # Anybody can read these, so only a first name and nothing that leads to the person.
+        assert data["items"][0]["reviewer_name"] == "User"
+        assert "reviewer_id" not in data["items"][0]
+
+        shop = client.get(f"/api/v1/shops/{shop_id}").get_json()
+        assert (shop["rating_avg"], shop["rating_count"]) == (4.0, 1)
+        order = client.get(
+            f"/api/v1/orders/{order_id}", headers={"Authorization": f"Bearer {buyer_token}"}
+        ).get_json()
+        assert order["rating"] == 4
+        news = client.get(
+            "/api/v1/notifications", headers={"Authorization": f"Bearer {retailer_token}"}
+        ).get_json()["items"]
+        assert "A buyer gave you 4 stars" in [n["title"] for n in news]
 
     def test_list_shop_reviews_pagination(self, client):
         buyer_token = get_auth_token(
@@ -268,11 +272,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         client.post(
             "/api/v1/reviews",
@@ -304,11 +304,7 @@ class TestReviews:
 
         order_id = create_order(client, buyer_token, shop_id, listing_id)
 
-        client.patch(
-            f"/api/v1/orders/{order_id}/status",
-            headers={"Authorization": f"Bearer {retailer_token}"},
-            json={"status": "delivered"},
-        )
+        deliver(client, retailer_token, order_id)
 
         response = client.post(
             "/api/v1/reviews",
@@ -318,4 +314,4 @@ class TestReviews:
                 "rating": 5,
             },
         )
-        assert response.status_code == 400
+        assert response.status_code == 403

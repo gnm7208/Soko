@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: soko
+          POSTGRES_PASSWORD: soko_password
+          POSTGRES_DB: soko
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      JWT_SECRET_KEY: test-secret-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt ruff pip-audit
+      - run: ruff check server/ && ruff format --check server/
+      - run: pytest server/tests/ -q --cov=server --cov-fail-under=80
+      # The tests use SQLite. This proves the migrations and the sample data on the real thing.
+      - run: alembic -c server/migrations/alembic.ini upgrade head && python -m server.seed
+        env:
+          PYTHONPATH: .
+          DATABASE_URL: postgresql://soko:soko_password@localhost:5432/soko
+      - run: pip-audit -r requirements.txt
+
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: soko-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: soko-ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build

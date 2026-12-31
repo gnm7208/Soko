@@ -20,8 +20,6 @@ class Shop(db.Model):
     lat = db.Column(db.Float)
     lng = db.Column(db.Float)
     status = db.Column(db.String(20), default="pending", nullable=False, index=True)
-    rating_avg = db.Column(db.Float, default=0.0, nullable=False)
-    rating_count = db.Column(db.Integer, default=0, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(
         db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False

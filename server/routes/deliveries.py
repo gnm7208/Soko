@@ -5,7 +5,8 @@ from server.extensions import db
 from server.models import Delivery, Order
 from server.schemas.delivery import DeliverySchema
 from server.utils.auth import get_current_profile
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("deliveries", __name__)
 
@@ -17,8 +18,7 @@ def list_deliveries():
         profile = get_current_profile()
         if not profile:
             raise NotFound("Profile not found")
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         status = request.args.get("status")
         query = db.session.query(Delivery)
         if profile.role == "rider":
@@ -49,7 +49,7 @@ def list_deliveries():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/deliveries/<delivery_id>", methods=["PATCH"])
@@ -80,8 +80,7 @@ def update_delivery(delivery_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/deliveries/<delivery_id>/assign", methods=["POST"])
@@ -110,5 +109,4 @@ def assign_rider(delivery_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

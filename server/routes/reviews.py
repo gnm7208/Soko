@@ -4,8 +4,10 @@ from flask_jwt_extended import jwt_required
 from server.extensions import db
 from server.models import Order, Review
 from server.schemas.review import ReviewCreateSchema, ReviewSchema
+from server.services.notifications import tell
 from server.utils.auth import buyer_required, get_current_profile
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("reviews", __name__)
 
@@ -26,6 +28,8 @@ def create_review():
             raise NotFound("Order not found")
         if order.buyer_id != profile.id:
             raise Forbidden("You can only review your own orders")
+        if order.status != "delivered":
+            raise APIError("You can review an order once it is delivered", status_code=409)
         existing = db.session.query(Review).filter_by(order_id=validated["order_id"]).first()
         if existing:
             raise APIError("Review already exists for this order", status_code=409)
@@ -37,20 +41,20 @@ def create_review():
             comment=validated.get("comment"),
         )
         db.session.add(review)
+        stars = "1 star" if review.rating == 1 else f"{review.rating} stars"
+        tell(order.shop.owner_id, "system", f"A buyer gave you {stars}", review.comment)
         db.session.commit()
-        review.reviewer_id = review.buyer_id
         return jsonify(ReviewSchema().dump(review)), 201
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/shops/<shop_id>/reviews", methods=["GET"])
 def list_shop_reviews(shop_id):
     try:
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         query = db.session.query(Review).filter_by(shop_id=shop_id)
         total = query.count()
         items = (
@@ -59,8 +63,6 @@ def list_shop_reviews(shop_id):
             .limit(per_page)
             .all()
         )
-        for r in items:
-            r.reviewer_id = r.buyer_id
         schema = ReviewSchema(many=True)
         return (
             jsonify(
@@ -77,4 +79,4 @@ def list_shop_reviews(shop_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

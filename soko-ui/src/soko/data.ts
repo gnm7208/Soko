@@ -35,7 +35,7 @@ export interface Listing {
 
 export interface Order {
   id: string; shopId: string; listingTitle: string; shopName: string; total: number; currency: string;
-  status: OrderStatus; rawStatus: string; payment: PaymentMethod; date: string; createdAt?: string; image?: string; address?: string;
+  status: OrderStatus; rawStatus: string; payment: PaymentMethod; date: string; createdAt?: string; image?: string; address?: string; rating?: number;
 }
 
 export interface Message { id: string; from: "me" | "them"; text: string; time: string; }

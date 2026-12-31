@@ -183,7 +183,7 @@ class TestChat:
                 "body": "Hello",
             },
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_send_message(self, client, app):
         get_auth_token(client, "chat-buyer6@example.com", "password123", role="buyer")
@@ -233,7 +233,7 @@ class TestChat:
             headers={"Authorization": f"Bearer {buyer_token}"},
             json={"body": "Hello"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_get_conversation(self, client, app):
         buyer_token = get_auth_token(client, "chat-buyer9@example.com", "password123", role="buyer")
@@ -272,7 +272,7 @@ class TestChat:
             f"/api/v1/conversations/{conv_id}",
             headers={"Authorization": f"Bearer {other_token}"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 403
 
     def test_list_conversations(self, client, app):
         buyer_token = get_auth_token(

@@ -98,6 +98,17 @@ export interface ApiOrder {
   created_at?: string;
   listing_title?: string | null;
   listing_image?: string | null;
+  /** The stars this buyer gave, once they have. */
+  rating?: number;
+}
+
+export interface ApiReview {
+  id: string;
+  shop_id: string;
+  reviewer_name: string;
+  rating: number;
+  comment?: string | null;
+  created_at?: string;
 }
 
 export interface ApiMessage {
@@ -136,6 +147,8 @@ export interface ApiWallet {
   id: string;
   user_id: string;
   balance: number;
+  /** The balance less what was already asked for. */
+  available: number;
   currency: string;
   created_at?: string;
 }
@@ -381,6 +394,8 @@ export const api = {
   createShop: (payload: { name: string; category: string; description?: string; address?: string }) => request<ApiShop>("/shops", { ...jsonBody(payload) }),
   updateShop: (id: string, payload: Partial<{ name: string; description: string; category: string; address: string; lat: number; lng: number; logo_url: string; cover_url: string }>) => request<ApiShop>(`/shops/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   uploadShopImage: (shopId: string, file: File, kind: "logo" | "cover") => { const form = new FormData(); form.append("file", file); form.append("kind", kind); return requestMultipart<ApiShop>(`/shops/${shopId}/images`, form); },
+  createReview: (payload: { order_id: string; rating: number; comment?: string }) => request<ApiReview>("/reviews", { ...jsonBody(payload) }),
+  getShopReviews: (shopId: string, query: Record<string, string | number | undefined | null> = {}) => request<PaginatedResponse<ApiReview>>(`/shops/${shopId}/reviews`, { query }),
   createDispute: (payload: { order_id: string; reason: string }) => request<ApiDispute>("/disputes", { ...jsonBody(payload) }),
   getMyDisputes: (query: Record<string, string | number | undefined | null> = {}) => request<PaginatedResponse<ApiDispute>>("/disputes/mine", { query }),
   getAdminMetrics: () => request<ApiMetrics>("/admin/metrics"),

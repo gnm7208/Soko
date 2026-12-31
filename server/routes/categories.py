@@ -5,7 +5,7 @@ from server.extensions import db
 from server.models import Category
 from server.schemas.category import CategorySchema
 from server.utils.auth import admin_required
-from server.utils.errors import APIError, NotFound
+from server.utils.errors import APIError, NotFound, unexpected
 
 bp = Blueprint("categories", __name__)
 
@@ -34,7 +34,7 @@ def list_categories():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/categories", methods=["POST"])
@@ -53,8 +53,7 @@ def create_category():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/categories/<category_id>", methods=["PATCH"])
@@ -76,8 +75,7 @@ def update_category(category_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/categories/<category_id>", methods=["DELETE"])
@@ -95,5 +93,4 @@ def delete_category(category_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

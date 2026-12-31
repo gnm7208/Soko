@@ -11,6 +11,17 @@ os.environ["ENV"] = "testing"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
 
 
+@pytest.fixture(autouse=True, scope="session")
+def quick_passwords():
+    """Hashing is slow on purpose. Tests sign in hundreds of times and are not about that."""
+    import bcrypt
+
+    real = bcrypt.gensalt
+    bcrypt.gensalt = lambda: real(rounds=4)
+    yield
+    bcrypt.gensalt = real
+
+
 @pytest.fixture
 def app():
     from server.app import create_app

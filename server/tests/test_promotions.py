@@ -103,7 +103,7 @@ class TestPromotions:
                 "ends_at": ends_at,
             },
         )
-        assert response.status_code == 500
+        assert response.status_code == 400
 
     def test_create_promotion_other_retailer_listing(self, client):
         retailer_token = get_auth_token(
@@ -131,7 +131,7 @@ class TestPromotions:
                 "ends_at": ends_at,
             },
         )
-        assert response.status_code == 400
+        assert response.status_code == 404
 
     def test_list_promotions(self, client):
         retailer_token = get_auth_token(

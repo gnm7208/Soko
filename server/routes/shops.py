@@ -7,7 +7,8 @@ from server.schemas.shop import ShopCreateSchema, ShopSchema
 from server.services.featured import featured_first
 from server.services.storage import upload_image
 from server.utils.auth import get_current_profile, retailer_required
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("shops", __name__)
 
@@ -15,8 +16,7 @@ bp = Blueprint("shops", __name__)
 @bp.route("/shops", methods=["GET"])
 def list_shops():
     try:
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         category = request.args.get("category")
         query = db.session.query(Shop).filter(Shop.status == "approved")
         if category:
@@ -42,7 +42,7 @@ def list_shops():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/shops/mine", methods=["GET"])
@@ -61,7 +61,7 @@ def get_my_shop():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/shops/<shop_id>", methods=["GET"])
@@ -75,7 +75,7 @@ def get_shop(shop_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/shops/<shop_id>", methods=["PATCH"])
@@ -101,8 +101,7 @@ def update_shop(shop_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/shops/<shop_id>/images", methods=["POST"])
@@ -133,8 +132,7 @@ def upload_shop_image(shop_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/shops", methods=["POST"])
@@ -156,5 +154,4 @@ def create_shop():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

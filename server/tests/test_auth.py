@@ -37,7 +37,7 @@ def test_register_retailer_has_no_shop_until_they_create_one(client):
     token = response.get_json()["access_token"]
 
     shop_response = client.get("/api/v1/shops/mine", headers={"Authorization": f"Bearer {token}"})
-    assert shop_response.status_code == 400
+    assert shop_response.status_code == 404
 
     create_response = client.post(
         "/api/v1/shops",

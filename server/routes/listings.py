@@ -6,7 +6,8 @@ from server.models import Listing, ListingImage, Shop
 from server.schemas.listing import ListingCreateSchema, ListingImageSchema, ListingSchema
 from server.services.storage import delete_image, upload_image
 from server.utils.auth import get_current_profile, retailer_required
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
+from server.utils.pagination import page_args
 
 bp = Blueprint("listings", __name__)
 
@@ -14,8 +15,7 @@ bp = Blueprint("listings", __name__)
 @bp.route("/listings", methods=["GET"])
 def list_listings():
     try:
-        page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 20, type=int)
+        page, per_page = page_args()
         category_id = request.args.get("category_id")
         shop_id = request.args.get("shop_id")
         q = request.args.get("q")
@@ -55,7 +55,7 @@ def list_listings():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/listings/mine", methods=["GET"])
@@ -77,7 +77,7 @@ def list_my_listings():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/listings/<listing_id>", methods=["GET"])
@@ -91,7 +91,7 @@ def get_listing(listing_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/listings", methods=["POST"])
@@ -117,8 +117,7 @@ def create_listing():
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/listings/<listing_id>", methods=["PATCH"])
@@ -144,8 +143,7 @@ def update_listing(listing_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/listings/<listing_id>", methods=["DELETE"])
@@ -166,8 +164,7 @@ def delete_listing(listing_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/listings/<listing_id>/images", methods=["POST"])
@@ -202,5 +199,4 @@ def upload_listing_image(listing_id):
         db.session.rollback()
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

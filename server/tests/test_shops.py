@@ -60,7 +60,7 @@ def test_create_shop_validation_error(client):
             "category": "",
         },
     )
-    assert resp.status_code == 500
+    assert resp.status_code == 400
     assert "error" in resp.get_json()
 
 
@@ -102,7 +102,7 @@ def test_get_shop_detail(client):
 
 def test_get_shop_detail_not_found(client):
     resp = client.get("/api/v1/shops/nonexistent-id")
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 
@@ -151,7 +151,7 @@ def test_update_shop_not_owner(client):
             "category": "toys",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 
@@ -240,7 +240,7 @@ def test_upload_shop_image_not_owner(client):
         data={"kind": "logo", "file": (io.BytesIO(b"fake-image-bytes"), "logo.jpg")},
         content_type="multipart/form-data",
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 

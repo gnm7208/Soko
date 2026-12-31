@@ -123,15 +123,6 @@ def list_payouts(status, page, per_page):
     return items, total, total_pages
 
 
-def update_payout(payout_id, status):
-    txn = db.session.query(WalletTransaction).filter_by(id=payout_id).first()
-    if not txn:
-        raise NotFound("Payout not found")
-    txn.status = status
-    db.session.commit()
-    return txn
-
-
 def list_disputes(status, page, per_page):
     query = db.session.query(Dispute)
     if status:

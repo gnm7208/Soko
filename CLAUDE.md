@@ -32,6 +32,14 @@ Soko is a marketplace backend (Flask + PostgreSQL) powering both web (React + Vi
 - `soko-ui/src/soko/normalizers.ts` must never invent a value. What the API does not say is left out of the screen.
 - Anything worth telling someone goes through `tell()` in `services/notifications.py`, inside the same transaction.
 - Placing an order takes from `Listing.stock`; cancelling gives it back.
+- Shop ratings are counted from the `reviews` table (`models/computed.py`). Never store them. Only a delivered order can be reviewed.
+- Wallet money moves only in `services/wallet_service.py`. The balance falls when an admin approves a payout, a payout can be
+  answered once, and a seller can ask for no more than the balance less what they already asked for.
+- A route's last `except` returns `unexpected(e)`. Never send `str(e)` to the caller.
+- A payment message is believed only when its signature matches and it covers the whole order. With no secret set it is refused.
+- Read `page` and `per_page` through `page_args()`, which caps them.
+- `services/wallet_service.py` and the webhook lock rows with `with_for_update()`. SQLite ignores that, so tests cannot prove it.
+- Rate limits count visitors by `CF-Connecting-IP` on Render. Without it all visitors share one limit.
 - Vercel builds the site from the `soko-ui` folder (the project's Root Directory).
 
 ## Commands
@@ -62,7 +70,8 @@ PYTHONPATH=. alembic -c server/migrations/alembic.ini upgrade head
 
 - PostgreSQL 16 via Docker Compose locally.
 - Migrations in `server/migrations/`.
-- Seed with `flask seed`.
+- Seed with `PYTHONPATH=. python -m server.seed`. It empties the database first and refuses one that is not on this computer
+  unless `SEED_PASSWORD` is set.
 
 ## API Versioning
 

@@ -74,7 +74,7 @@ def test_create_listing_requires_retailer(client):
 def test_create_listing_validation_error(client):
     token, shop_id = create_retailer_with_shop(client, "listing-bad@example.com")
     resp = create_listing(client, token, shop_id, title="x", price=0)
-    assert resp.status_code == 500
+    assert resp.status_code == 400
     assert "error" in resp.get_json()
 
 
@@ -104,7 +104,7 @@ def test_get_listing_detail(client):
 
 def test_get_listing_detail_not_found(client):
     resp = client.get("/api/v1/listings/nonexistent-id")
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 
@@ -136,7 +136,7 @@ def test_update_listing_not_owner(client):
             "title": "Hijacked",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 
@@ -159,7 +159,7 @@ def test_soft_delete_listing_not_owner(client):
     resp = client.delete(
         f"/api/v1/listings/{created['id']}", headers={"Authorization": f"Bearer {other_token}"}
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()
 
 
@@ -202,5 +202,5 @@ def test_upload_listing_image_not_owner(client):
             "url": "https://example.com/x.jpg",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
     assert "error" in resp.get_json()

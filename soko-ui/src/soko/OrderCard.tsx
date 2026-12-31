@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Flag, MessageCircle, X } from "lucide-react";
+import { ChevronDown, Flag, MessageCircle, Star, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
@@ -14,7 +14,8 @@ import { money } from "./data";
 import { canCancel, shortId } from "./orders";
 import { OrderTracker } from "./OrderTracker";
 import { Photo } from "./Photo";
-import { StatusBadge } from "./Shared";
+import { ReviewDialog } from "./ReviewDialog";
+import { Stars, StatusBadge } from "./Shared";
 
 interface OrderCardProps {
   order: Order;
@@ -29,6 +30,7 @@ const uiEase = [0.22, 1, 0.36, 1] as const;
 export function OrderCard({ order, expanded, onToggle, onMessage, onChanged }: OrderCardProps) {
   const shouldReduceMotion = useReducedMotion();
   const [reportOpen, setReportOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -89,8 +91,10 @@ export function OrderCard({ order, expanded, onToggle, onMessage, onChanged }: O
                 <dt className="text-muted-foreground">Order</dt><dd>{shortId(order.id)}</dd>
                 <dt className="text-muted-foreground">Payment</dt><dd>{order.payment}</dd>
                 <dt className="text-muted-foreground">{order.address === undefined ? "Collect" : "Deliver to"}</dt><dd className="break-words">{order.address === undefined ? "From the shop" : order.address || "Agree with the seller"}</dd>
+                {order.rating && <><dt className="text-muted-foreground">You gave</dt><dd><Stars value={order.rating} /></dd></>}
               </dl>
               <div className="mt-5 flex flex-wrap gap-2">
+                {order.status === "Delivered" && !order.rating && <Button type="button" className="h-10 gap-1.5 font-heading text-xs" onClick={() => setReviewOpen(true)}><Star className="h-4 w-4" aria-hidden="true" /> Rate this order</Button>}
                 <Button type="button" variant="outline" className="h-10 gap-1.5 font-heading text-xs" onClick={() => onMessage(order)}><MessageCircle className="h-4 w-4 text-accent" aria-hidden="true" /> Message seller</Button>
                 {canCancel(order) && <Button type="button" variant="outline" className="h-10 gap-1.5 font-heading text-xs" onClick={() => setCancelOpen(true)}><X className="h-4 w-4" aria-hidden="true" /> Cancel order</Button>}
                 <Button type="button" variant="outline" className="h-10 gap-1.5 font-heading text-xs" onClick={() => setReportOpen(true)}><Flag className="h-4 w-4 text-destructive" aria-hidden="true" /> Report a problem</Button>
@@ -99,6 +103,8 @@ export function OrderCard({ order, expanded, onToggle, onMessage, onChanged }: O
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ReviewDialog order={order} open={reviewOpen} onOpenChange={setReviewOpen} onSent={onChanged} />
 
       <Dialog open={reportOpen} onOpenChange={(open) => { setReportOpen(open); if (!open) setReason(""); }}>
         <DialogContent className="rounded-2xl border-border bg-card p-5 sm:max-w-sm">

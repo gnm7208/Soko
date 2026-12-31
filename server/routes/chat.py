@@ -8,7 +8,7 @@ from server.models import Conversation, Listing, Message, Shop
 from server.schemas.chat import ConversationSchema, MessageSchema
 from server.services.notifications import tell
 from server.utils.auth import buyer_required, get_current_profile
-from server.utils.errors import APIError, Forbidden, NotFound
+from server.utils.errors import APIError, Forbidden, NotFound, unexpected
 
 bp = Blueprint("chat", __name__)
 
@@ -84,7 +84,7 @@ def list_conversations():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/conversations/<conversation_id>", methods=["GET"])
@@ -119,7 +119,7 @@ def get_conversation(conversation_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/conversations", methods=["POST"])
@@ -165,7 +165,7 @@ def start_conversation():
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)
 
 
 @bp.route("/conversations/<conversation_id>/messages", methods=["POST"])
@@ -198,4 +198,4 @@ def send_message(conversation_id):
     except APIError as e:
         return jsonify(e.to_dict()), e.status_code
     except Exception as e:
-        return jsonify({"error": "server_error", "message": str(e)}), 500
+        return unexpected(e)

@@ -1,5 +1,6 @@
 import os
 
+from flask import request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
@@ -11,7 +12,17 @@ from flask_talisman import Talisman
 
 db = SQLAlchemy()
 jwt = JWTManager()
-limiter = Limiter(key_func=get_remote_address, default_limits=["200 per day", "50 per hour"])
+
+
+def visitor():
+    """Who a rate limit counts. On Render every request arrives from the proxy's address, so all visitors would
+    share one limit. Its edge puts the real address in this header and overwrites anything a caller sends."""
+    if os.getenv("RENDER"):
+        return request.headers.get("CF-Connecting-IP") or get_remote_address()
+    return get_remote_address()
+
+
+limiter = Limiter(key_func=visitor, default_limits=["5000 per day", "600 per hour"])
 socketio = SocketIO(cors_allowed_origins=os.getenv("CORS_ORIGINS", "").split(","))
 api = Api()
 cors = CORS()

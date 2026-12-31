@@ -14,6 +14,7 @@ import { ListingsTable } from "./ListingsTable";
 import { normalizeListing, normalizeShop, serverDate } from "./normalizers";
 import { deliveredSince, isClosed } from "./orders";
 import { ShopSettingsDialog } from "./ShopSettingsDialog";
+import { ShopReviews } from "./ShopReviews";
 import { StatCard } from "./StatCard";
 import { WalletGrowthCard } from "./WalletGrowthCard";
 
@@ -110,8 +111,10 @@ export function SellerDashboard({ searchQuery, profile, categories, orders, onli
 
       <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <ListingsTable listings={listings} searchQuery={searchQuery} onEdit={(listing) => { setEditing(listing); setItemOpen(true); }} onDelete={setRemoving} />
-        <div className="space-y-6"><IncomingOrders orders={orders} onChanged={changed} /><WalletGrowthCard wallet={wallet} /></div>
+        <div className="space-y-6"><IncomingOrders orders={orders} onChanged={changed} /><WalletGrowthCard wallet={wallet} onAsked={() => void load()} /></div>
       </section>
+
+      <ShopReviews shopId={shop.id} count={shop.reviews} />
 
       <ListingDialog open={itemOpen} listing={editing} categories={categories} onOpenChange={setItemOpen} onSaved={changed} />
       {settings}

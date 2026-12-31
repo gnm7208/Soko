@@ -206,7 +206,7 @@ def test_assign_rider_forbidden(client, buyer_token, retailer_token, shop_id, li
             "rider_id": "dummy-rider-id",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 403
 
 
 def test_assign_rider_missing_rider_id(client, retailer_token, order_id):
@@ -262,7 +262,7 @@ def test_update_delivery_forbidden(client, buyer_token, order_id):
             "status": "picked_up",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 403
 
 
 def test_update_delivery_unauthorized(client, order_id):
@@ -279,4 +279,4 @@ def test_update_delivery_not_found(client, retailer_token):
             "status": "picked_up",
         },
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 404
